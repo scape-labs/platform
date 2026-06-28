@@ -1,5 +1,20 @@
 // Package server provides an opinionated HTTP server wrapper around Echo.
 //
+// Server is the HTTP server primitive every kit-based service uses. It is
+// intended to wrap *echo.Echo, wire graceful shutdown via errgroup.Group,
+// and integrate with kit/observability's tracer and meter so that every
+// service inherits tracing, metrics, and health endpoints by default.
+//
+// Owner: platform/server.
+//
+// Example:
+//
+//	srv, err := server.NewServer(":8080")
+//	if err != nil {
+//	    return err
+//	}
+//	return srv.Start(ctx)
+//
 // TODO: wrap *echo.Echo, wire graceful shutdown, and integrate with the
 // observability package's tracer/meter.
 package server

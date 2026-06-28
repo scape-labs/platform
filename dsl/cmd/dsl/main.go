@@ -1,5 +1,16 @@
 // Command dsl is the scape-labs deployment DSL CLI.
 //
+// It compiles and validates service.yaml files into Kubernetes manifests.
+// The intended subcommands are apply, validate, diff, and render — today
+// this is a hand-rolled stub that prints a description and exits.
+//
+// Owner: platform/dsl.
+//
+// Example:
+//
+//	dsl validate ./service.yaml
+//	dsl apply ./service.yaml --env staging
+//
 // TODO: move real subcommands (apply, validate, diff, render) from
 // scape-labs/dsl/cmd/dsl.
 package main
