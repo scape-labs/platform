@@ -1,0 +1,12 @@
+# TODO: enumerate the platform namespaces (prod, staging, monitoring, vault, …).
+#
+# Replace with real Namespace resources once the cluster topology is final.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: prod
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: staging

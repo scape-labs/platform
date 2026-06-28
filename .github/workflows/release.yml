@@ -1,0 +1,30 @@
+# .github/workflows/release.yml — how releases of the platform are cut.
+#
+# TODO: pin the GoReleaser config once kit/, dsl/, codegen/ each have their
+# own release pipelines.
+
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+      - name: Build release binaries
+        run: |
+          # TODO: replace with GoReleaser.
+          make build
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true

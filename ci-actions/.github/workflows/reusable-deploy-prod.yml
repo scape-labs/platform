@@ -1,0 +1,23 @@
+# reusable-deploy-prod.yml
+#
+# TODO: wire the production approval environment; gate deploys on signed tags.
+
+name: Reusable Deploy Prod
+
+on:
+  workflow_call:
+    inputs:
+      service-yaml:
+        type: string
+        default: "service.yaml"
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://console.scape-labs.com
+    steps:
+      - uses: actions/checkout@v4
+      - run: go install github.com/scape-labs/platform/dsl/cmd/dsl@main
+      - run: dsl apply --env prod --file ${{ inputs.service-yaml }}

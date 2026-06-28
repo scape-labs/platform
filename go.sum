@@ -1,0 +1,3 @@
+// TODO: regenerate via `go mod tidy` once real dependencies are added.
+// This file exists only so `go build ./...` does not error on a missing go.sum
+// in CI smoke checks. It will be replaced by the real dependency graph.

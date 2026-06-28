@@ -1,0 +1,16 @@
+# reusable-descriptor-validate.yml
+#
+# TODO: check descriptor.team matches CODEOWNERS; descriptor.oncall exists in
+# PagerDuty; descriptor.slos each have a runbook.
+
+name: Reusable Descriptor Validate
+
+on:
+  workflow_call:
+
+jobs:
+  descriptor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: dsl validate descriptor

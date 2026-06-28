@@ -1,0 +1,7 @@
+# TODO: replace with a real Prometheus resource or Helm release.
+apiVersion: monitoring.coreos.com/v1
+kind: Prometheus
+metadata:
+  name: platform
+  namespace: monitoring
+spec: {}

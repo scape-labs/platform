@@ -1,0 +1,16 @@
+# reusable-cron-lint.yml
+#
+# TODO: run cronfig-gen in lint-only mode.
+
+name: Reusable Cron Lint
+
+on:
+  workflow_call:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: go install github.com/scape-labs/platform/codegen/cmd/cronfig-gen@main
+      - run: cronfig-gen --lint ./...

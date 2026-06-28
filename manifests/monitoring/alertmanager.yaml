@@ -1,0 +1,7 @@
+# TODO: replace with a real Alertmanager resource or Helm release.
+apiVersion: monitoring.coreos.com/v1
+kind: Alertmanager
+metadata:
+  name: platform
+  namespace: monitoring
+spec: {}

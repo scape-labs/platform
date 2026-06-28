@@ -1,0 +1,19 @@
+# Services using this platform
+
+This file enumerates every scape-labs service that consumes the platform
+monorepo. Updated by the platform team on each new on-boarding.
+
+| Service | Repo | Tier | Owner |
+|---|---|---|---|
+| bulksms | scape-labs/monorepo (services/bulksms) | 1 | @team/messaging |
+| wirepay | scape-labs/monorepo (services/wirepay) | 0 | @team/payments |
+| dura | scape-labs/monorepo (services/dura) | 0 | @team/lending |
+| flow | scape-labs/monorepo (services/flow) | 1 | @team/flows |
+| flow-ussd | scape-labs/monorepo (services/flow-ussd) | 1 | @team/flows |
+
+## Adding a new service
+
+1. File a [platform onboarding issue](#) using the `onboarding/new-service` template.
+2. Wait for the platform team to assign a team-of-record and tier.
+3. Create `services/<your-service>/` in the monorepo using the scaffold in `docs/onboarding/new-service.md`.
+4. Add a row to this table.

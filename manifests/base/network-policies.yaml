@@ -1,0 +1,13 @@
+# TODO: replace with the real default-deny + monitoring-exemption policies.
+#
+# Today this is a placeholder so kustomize builds do not fail.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: placeholder-default-deny
+  namespace: prod
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress

@@ -1,0 +1,24 @@
+# reusable-dsl-validate.yml
+#
+# TODO: replace the placeholder `dsl validate` invocation with the real one
+# once the dsl CLI ships.
+
+name: Reusable DSL Validate
+
+on:
+  workflow_call:
+    inputs:
+      service-yaml:
+        description: Path to service.yaml
+        type: string
+        default: "service.yaml"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dsl CLI
+        run: go install github.com/scape-labs/platform/dsl/cmd/dsl@main
+      - name: Validate
+        run: dsl validate --strict ${{ inputs.service-yaml }}

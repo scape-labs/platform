@@ -1,0 +1,21 @@
+# reusable-deploy-staging.yml
+#
+# TODO: pin kubeconfig secret name; add drift-detection step.
+
+name: Reusable Deploy Staging
+
+on:
+  workflow_call:
+    inputs:
+      service-yaml:
+        type: string
+        default: "service.yaml"
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - run: go install github.com/scape-labs/platform/dsl/cmd/dsl@main
+      - run: dsl apply --env staging --file ${{ inputs.service-yaml }}

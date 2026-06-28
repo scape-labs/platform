@@ -1,0 +1,7 @@
+# TODO: replace with the real Role + RoleBinding that grants monitoring read
+# access to service service-accounts.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: monitoring-reader
+rules: []

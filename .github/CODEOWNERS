@@ -1,0 +1,16 @@
+# CODEOWNERS for the platform monorepo.
+#
+# TODO: replace the placeholder team handle with the real @scape-labs/platform
+# team once the GitHub org migration completes.
+
+# Default owners for everything in this repo.
+/                                           @scape-labs/platform
+
+# Sub-area owners.
+/kit/                                       @scape-labs/platform
+/dsl/                                       @scape-labs/platform
+/protos/                                    @scape-labs/platform
+/codegen/                                   @scape-labs/platform
+/ci-actions/                                @scape-labs/platform
+/manifests/                                 @scape-labs/platform-sre
+/docs/                                      @scape-labs/platform
