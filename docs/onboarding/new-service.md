@@ -18,11 +18,13 @@ module).
 
 ## 4. Wire CI
 
-In your service's `.github/workflows/ci.yml`, call:
+In your service's `.github/workflows/ci.yml`, add the reusable workflows
+as job steps (each as a separate `- uses:` entry under `jobs.<id>.steps`):
 
 ```yaml
-uses: scape-labs/platform/.github/workflows/reusable-go-ci.yml@main
-uses: scape-labs/platform/.github/workflows/reusable-dsl-validate.yml@main
+steps:
+  - uses: scape-labs/platform/.github/workflows/reusable-go-ci.yml@main
+  - uses: scape-labs/platform/.github/workflows/reusable-dsl-validate.yml@main
 ```
 
 ## 5. Open a PR
