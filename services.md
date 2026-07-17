@@ -1,7 +1,9 @@
 # Services using this platform
 
-This file enumerates every scape-labs service that consumes the platform
-monorepo. Updated by the platform team on each new on-boarding.
+This file enumerates every scape-labs service deployed by this repo's
+workflows and GitOps state. Services live in the
+[monorepo](https://github.com/scape-labs/monorepo); kit/dsl moved there too
+(monorepo ADR 0002). Updated by the platform team on each new on-boarding.
 
 | Service | Repo | Tier | Owner |
 |---|---|---|---|

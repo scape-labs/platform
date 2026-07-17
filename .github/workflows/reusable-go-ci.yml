@@ -1,0 +1,35 @@
+# reusable-go-ci.yml
+#
+# Runs go build / test / lint for one module directory of the calling repo.
+# TODO: fill in caching and coverage upload once the platform's Go image is
+# pinned.
+
+name: Reusable Go CI
+
+on:
+  workflow_call:
+    inputs:
+      go-version:
+        description: Go version to use
+        type: string
+        default: "1.24"
+      working-directory:
+        description: Module directory to build (relative to the caller's repo root)
+        type: string
+        default: "."
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ inputs.go-version }}
+      - run: go build ./...
+      - run: go test ./...
+      - run: go vet ./...
+      # TODO: golangci-lint run (needs the lint binary installed on the runner)

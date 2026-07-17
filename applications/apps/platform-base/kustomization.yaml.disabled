@@ -1,0 +1,8 @@
+# Enable by renaming to kustomization.yaml once per-env overlays are reviewed.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespaces.yaml
+  - network-policies.yaml
+  - rbac/reader-role.yaml
+  - vault-agent.yaml

@@ -1,0 +1,18 @@
+# reusable-cron-lint.yml
+#
+# TODO: run cronfig-gen in lint-only mode.
+
+name: Reusable Cron Lint
+
+on:
+  workflow_call:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+      - run: (cd libraries/dsl && go run ./cmd/cronfig-gen --lint ./...)

@@ -1,7 +1,7 @@
-# .github/workflows/ci.yml — CI for the platform monorepo itself.
+# .github/workflows/ci.yml — CI for the platform repo itself.
 #
-# TODO: wire buf generate, golangci-lint, and per-module tests once each
-# module has real code.
+# This repo is YAML-centric after ADR 0002 (monorepo): reusable workflows,
+# Argo CD applications, Ansible. Go code lives in the monorepo.
 
 name: CI
 
@@ -11,19 +11,26 @@ on:
   pull_request:
 
 jobs:
-  build:
+  workflow-lint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - name: actionlint
+        uses: docker://rhysd/actionlint:latest
         with:
-          go-version: "1.22"
-      - name: Build
+          args: -color
+
+  kustomize-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build every enabled kustomization
         run: |
-          go build ./...
-      - name: Test
-        run: |
-          go test ./...
-      - name: Lint
-        run: |
-          golangci-lint run ./...
+          set -euo pipefail
+          fail=0
+          while IFS= read -r k; do
+            dir=$(dirname "$k")
+            echo "==> kustomize build $dir"
+            kustomize build --enable-helm "$dir" > /dev/null || fail=1
+          done < <(find applications/apps -name kustomization.yaml -not -path '*/charts/*')
+          exit $fail

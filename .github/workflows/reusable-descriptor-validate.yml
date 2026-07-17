@@ -1,0 +1,19 @@
+# reusable-descriptor-validate.yml
+#
+# TODO: check descriptor.team matches CODEOWNERS; descriptor.oncall exists in
+# PagerDuty; descriptor.slos each have a runbook.
+
+name: Reusable Descriptor Validate
+
+on:
+  workflow_call:
+
+jobs:
+  descriptor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+      - run: (cd libraries/dsl && go run ./cmd/dsl validate descriptor)

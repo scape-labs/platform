@@ -1,0 +1,32 @@
+# reusable-dsl-validate.yml
+#
+# Validates a service.yaml using the dsl CLI from the CALLER's checkout
+# (libraries/dsl in the monorepo). Thin workflow, fat CLI: validation logic
+# lives with the schema so workflow and schema can never skew.
+
+name: Reusable DSL Validate
+
+on:
+  workflow_call:
+    inputs:
+      service-yaml:
+        description: Path to service.yaml (relative to the caller's repo root)
+        type: string
+        default: "service.yaml"
+      dsl-dir:
+        description: Directory of the dsl module in the caller's repo
+        type: string
+        default: "libraries/dsl"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+      - name: Validate
+        run: |
+          cd "${{ inputs.dsl-dir }}"
+          go run ./cmd/dsl validate --strict "${GITHUB_WORKSPACE}/${{ inputs.service-yaml }}"
