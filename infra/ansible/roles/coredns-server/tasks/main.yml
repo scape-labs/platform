@@ -1,0 +1,57 @@
+---
+- name: Check installed CoreDNS version
+  ansible.builtin.command: "{{ coredns_install_dir }}/coredns -version"
+  register: _coredns_installed
+  failed_when: false
+  changed_when: false
+
+- name: Download CoreDNS release tarball
+  when: coredns_version not in (_coredns_installed.stdout | default(''))
+  ansible.builtin.get_url:
+    url: "https://github.com/coredns/coredns/releases/download/v{{ coredns_version }}/coredns_{{ coredns_version }}_linux_{{ coredns_arch }}.tgz"
+    dest: "/tmp/coredns_{{ coredns_version }}.tgz"
+    mode: "0644"
+
+- name: Extract CoreDNS binary
+  when: coredns_version not in (_coredns_installed.stdout | default(''))
+  ansible.builtin.unarchive:
+    src: "/tmp/coredns_{{ coredns_version }}.tgz"
+    dest: "{{ coredns_install_dir }}"
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0755"
+  notify: restart coredns
+
+- name: Ensure /etc/coredns exists
+  ansible.builtin.file:
+    path: /etc/coredns
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Template Corefile
+  ansible.builtin.template:
+    src: Corefile.j2
+    dest: /etc/coredns/Corefile
+    owner: root
+    group: root
+    mode: "0644"
+  notify: restart coredns
+
+- name: Install CoreDNS systemd unit
+  ansible.builtin.template:
+    src: coredns.service.j2
+    dest: /etc/systemd/system/coredns.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: restart coredns
+
+- name: Enable and start coredns
+  ansible.builtin.systemd:
+    name: coredns
+    enabled: true
+    state: started
+    daemon_reload: true

@@ -1,0 +1,11 @@
+# Managed by ansible role k3s-registries. Do not edit by hand.
+#
+# k3s reads this file at boot and passes it to containerd, which then
+# authenticates to the listed registries transparently for every image
+# pull on the node. With this in place, namespaces no longer need a
+# docker-registry Secret + imagePullSecrets to pull ghcr.io/scape-labs/*.
+configs:
+  "ghcr.io":
+    auth:
+      username: "{{ k3s_registries_ghcr_username }}"
+      password: "{{ k3s_registries_ghcr_token }}"

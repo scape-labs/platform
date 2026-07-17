@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: kadeck
+  labels:
+    app: kadeck
+    app.kubernetes.io/name: kadeck
+    app.kubernetes.io/part-of: sendai-cdc
+spec:
+  selector:
+    app: kadeck
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

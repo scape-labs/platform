@@ -1,0 +1,84 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: recharge
+  labels:
+    app: recharge
+spec:
+  replicas: 1
+  revisionHistoryLimit: 1
+  selector:
+    matchLabels:
+      app: recharge
+  template:
+    metadata:
+      labels:
+        app: recharge
+      annotations:
+        "prometheus.io/scrape": "true"
+        "prometheus.io/path": "/metrics"
+        "prometheus.io/port": "7060"
+        "prometheus.io/scheme": "http"
+    spec:
+      containers:
+        - name: recharge
+          image: ghcr.io/scape-labs/cronos:latest-main-da50365
+          env:
+            - name: APP_PORT
+              value: "7060"
+            - name: DATABASE_HOST
+              value: "10.100.2.10"
+            - name: DATABASE_PORT
+              value: '5432'
+            - name: DATABASE_USER
+              value: omega
+            - name: DATABASE_PASSWORD
+              value: KLHvZjP23nGJ56g28#rF
+            - name: DATABASE_NAME
+              value: airtime
+            - name: DATABASE_TYPE
+              value: postgres
+            - name: DATABASE_MIGRATIONS_DIR
+              value: migrations
+            - name: ECONET_USERNAME
+              value: OmegaUSDXml
+            - name: ECONET_PASSWORD
+              # value: J57r%8Hs$E*xn5
+              value: "#Omega-2025"
+            - name: ECONET_BASE_URL
+              value: http://10.100.1.10:7002/xmlrpc
+            - name: GOOSE_TABLE
+              value: custom.goose_migrations
+            - name: RABBITMQ_EXCHANGE
+              value: omega.exchange.topic
+            - name: RABBITMQ_HOST
+              value: "10.100.2.10"
+            - name: RABBITMQ_PORT
+              value: "5672"
+            - name: RABBITMQ_USERNAME
+              value: "omega"
+            - name: RABBITMQ_PASSWORD
+              value: "ncRck75d3d7eee3pX988"
+            - name: RABBITMQ_VHOST
+              value: "omega"
+            - name: REDIS_HOST
+              value: valkey
+          ports:
+            - containerPort: 7060
+          resources:
+            requests:
+              memory: "20Mi"
+            limits:
+              memory: "40Mi"
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 7060
+            failureThreshold: 5
+            periodSeconds: 10
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: 7060
+            failureThreshold: 10
+            periodSeconds: 10

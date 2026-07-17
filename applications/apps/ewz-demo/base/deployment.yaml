@@ -1,0 +1,66 @@
+# ewz-demo: a heartbeat workload that exercises the cross-DC failover path.
+#
+# Loops `INSERT INTO heartbeat ...` against the floating Postgres VIP every
+# 5 seconds and logs each row. During an LB failover or a Patroni primary
+# promotion, the write_url stays the same — HAProxy + keepalived shift the
+# connection underneath it. `kubectl logs -f` should keep ticking; any gap
+# indicates the failover window.
+#
+# The Secret `ewz-demo-pg` (key `write_url`) is materialised by the per-env
+# overlay so the same deployment.yaml works in both ewz-wvl and ewz-mtr
+# without leaking credentials into base/.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ewz-demo
+  labels:
+    app: ewz-demo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ewz-demo
+  template:
+    metadata:
+      labels:
+        app: ewz-demo
+    spec:
+      containers:
+        - name: heartbeat
+          image: postgres:16-alpine
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -e
+              echo "[$(date)] bootstrapping schema (idempotent)"
+              psql "$PG_WRITE_URL" -v ON_ERROR_STOP=1 -c "
+                CREATE TABLE IF NOT EXISTS heartbeat (
+                  id        SERIAL PRIMARY KEY,
+                  pod_name  TEXT        NOT NULL,
+                  ts        TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                );"
+              echo "[$(date)] entering heartbeat loop"
+              while true; do
+                psql "$PG_WRITE_URL" -At -c \
+                  "INSERT INTO heartbeat (pod_name) VALUES ('$POD_NAME') RETURNING id, ts;" \
+                  || echo "[$(date)] write failed"
+                sleep 5
+              done
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: PG_WRITE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: ewz-demo-pg
+                  key: write_url
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi

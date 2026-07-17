@@ -1,0 +1,33 @@
+---
+# Skip cleanly when no token is set so unrelated playbook runs (e.g. a CI
+# job that doesn't pass GHCR_TOKEN) leave the existing file untouched
+# rather than overwriting it with empty credentials.
+- name: Skip registries.yaml provisioning when token unset
+  ansible.builtin.debug:
+    msg: >-
+      GHCR_TOKEN is empty; skipping {{ k3s_registries_path }} provisioning.
+      Existing file (if any) is left in place. Export GHCR_TOKEN to seed
+      or rotate the credential.
+  when: k3s_registries_ghcr_token | length == 0
+
+- name: Provision k3s registries.yaml
+  when: k3s_registries_ghcr_token | length > 0
+  block:
+    - name: Ensure /etc/rancher/k3s exists
+      ansible.builtin.file:
+        path: "{{ k3s_registries_path | dirname }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    # 0600 + root:root is mandatory — containerd silently ignores the file
+    # otherwise. See https://docs.k3s.io/installation/private-registry.
+    - name: Render registries.yaml
+      ansible.builtin.template:
+        src: registries.yaml.j2
+        dest: "{{ k3s_registries_path }}"
+        owner: root
+        group: root
+        mode: "0600"
+      notify: restart k3s

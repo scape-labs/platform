@@ -1,0 +1,44 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: e-voucher-ui
+  name: e-voucher-ui
+spec:
+  replicas: 1
+  revisionHistoryLimit: 1
+  selector:
+    matchLabels:
+      app: e-voucher-ui
+  template:
+    metadata:
+      labels:
+        app: e-voucher-ui
+    spec:
+      containers:
+        - env:
+            - name: API_BASE_URL
+              value: http://e-voucher.staging.10.0.13.10.nip.io
+            - name: NUXT_PUBLIC_API_BASE_URL
+              value: http://e-voucher.staging.10.0.13.10.nip.io
+            - name: NITRO_HOST
+              value: 0.0.0.0
+            - name: NITRO_PORT
+              value: "3000"
+            - name: NODE_ENV
+              value: production
+          image: ghcr.io/scape-labs/e-voucher-ui@sha256:cdd9a2706b9d89ed04fdf8ff1912990fe6055aba91788392f7ddc7b1ecb70466
+          livenessProbe:
+            httpGet:
+              path: /login
+              port: http
+          name: e-voucher-ui
+          ports:
+            - containerPort: 3000
+              name: http
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /login
+              port: http
+      serviceAccountName: e-voucher-ui

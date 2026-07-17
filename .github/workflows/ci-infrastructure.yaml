@@ -1,0 +1,134 @@
+name: ci-infrastructure
+on:
+  push:
+    branches: [main]
+    paths:
+      - infra/**
+      - .github/workflows/ci-infrastructure.yaml
+  pull_request:
+    paths:
+      - infra/**
+      - .github/workflows/ci-infrastructure.yaml
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Component path (e.g. servers/econet-lesotho, clusters/operations) — or 'all'"
+        default: all
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  setup:
+    name: setup
+    runs-on: ubuntu-amd64-lg
+    outputs:
+      changed_components: ${{ steps.filter.outputs.components }}
+      component_infos: ${{ steps.filter.outputs.infos }}
+    steps:
+      - name: checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: setup gh cli
+        uses: scape-labs/ci-actions/actions/setup-gh-cli@main
+        with:
+          version: '2.17.0'
+      - name: detect changed components
+        id: detect
+        uses: scape-labs/ci-actions/actions/setup-changed-components@main
+        with:
+          stem: component.yaml
+          directory: infra
+          github-token: ${{ secrets.GH_ACCESS_TOKEN }}
+          debug: true
+
+      - name: resolve target components
+        id: filter
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          TARGET: ${{ github.event.inputs.target }}
+          CHANGED: ${{ steps.detect.outputs.changed_components }}
+          ALL: ${{ steps.detect.outputs.all_components }}
+        run: |
+          # Resolve which components to provision
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            if [ "$TARGET" = "all" ]; then
+              COMPONENTS="$ALL"
+            else
+              COMPONENTS=$(echo "$ALL" | jq -c --arg t "$TARGET" '[.[] | select(. == $t)]')
+            fi
+          else
+            COMPONENTS="$CHANGED"
+          fi
+
+          # Write components output (single-line JSON array)
+          echo "components=$COMPONENTS" >> "$GITHUB_OUTPUT"
+
+          # Build component_infos for the selected components
+          # Parse each component.yaml using yq + jq (same flatten pattern as changed-components.sh)
+          INFOS="{}"
+          for comp in $(echo "$COMPONENTS" | jq -r '.[]'); do
+            manifest="infra/${comp}/component.yaml"
+            if [ -f "$manifest" ]; then
+              flat=$(yq -o=json '.' "$manifest" | jq -c '
+                def ft(prefix):
+                  to_entries | map(
+                    .key as $k |
+                    .value as $v |
+                    if ($v | type) == "object" then
+                      ($v | ft(if prefix == "" then $k else "\(prefix)___\($k)" end))
+                    elif ($v | type) == "array" then
+                      {(if prefix == "" then $k else "\(prefix)___\($k)" end): ($v | @json)}
+                    else
+                      {(if prefix == "" then $k else "\(prefix)___\($k)" end): (if $v == null then "" else ($v | tostring) end)}
+                    end
+                  ) | add // {};
+                ft("")
+              ')
+              if [ -n "$flat" ]; then
+                INFOS=$(echo "$INFOS" | jq --arg k "$comp" --argjson v "$flat" '. + {($k): $v}')
+              fi
+            fi
+          done
+
+          # Write infos output using heredoc (handles multi-line JSON)
+          COMPACT_INFOS=$(echo "$INFOS" | jq -c .)
+          echo "infos=${COMPACT_INFOS}" >> "$GITHUB_OUTPUT"
+
+  provision:
+    name: ${{ matrix.component }}
+    needs: setup
+    if: needs.setup.outputs.changed_components != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        component: ${{ fromJSON(needs.setup.outputs.changed_components) }}
+    uses: scape-labs/ci-actions/.github/workflows/ci-workflow-infra-configuration-ansible.yaml@main
+    with:
+      component: ${{ matrix.component }}
+      component_infos: ${{ needs.setup.outputs.component_infos }}
+      runner: ubuntu-amd64-lg
+      # Switched from `beautiful_output` to `default` to surface full module
+      # stdout/stderr — see scape-labs/ci-actions issue on swallowed output.
+      ansible_stdout_callback: default
+      setup_kube_tools: ${{ matrix.component != 'hosts/proxmox' }}
+      apply: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+      ghcr_username: ${{ vars.GHCR_USERNAME }}
+    secrets:
+      ssh_private_key: ${{ secrets.SSH_PRIVATE_KEY }}
+      forticlient_username: ${{ secrets.ECONET_LESOTHO_FORTICLIENT_USERNAME }}
+      forticlient_password: ${{ secrets.ECONET_LESOTHO_FORTICLIENT_PASSWORD }}
+      forticlient_trusted_cert: ${{ secrets.FORTICLIENT_TRUSTED_CERT }}
+      # ewz-* components share the staging NetBird setup key for the POC; revisit if/when they get their own.
+      netbird_setup_key: ${{ matrix.component == 'hosts/proxmox' && secrets.NETBIRD_INFRA_PROXMOX_SETUP_KEY || matrix.component == 'clusters/operations' && secrets.NETBIRD_OPERATIONS_SETUP_KEY || (matrix.component == 'clusters/staging' || startsWith(matrix.component, 'clusters/ewz-') || startsWith(matrix.component, 'servers/ewz-')) && secrets.NETBIRD_STAGING_SETUP_KEY || secrets.NETBIRD_PRODUCTION_SETUP_KEY }}
+      k3s_cluster_token: ${{ secrets.K3S_CLUSTER_TOKEN }}
+      proxmox_api_token_id: ${{ secrets.PROXMOX_API_TOKEN_ID }}
+      proxmox_api_token_secret: ${{ secrets.PROXMOX_API_TOKEN_SECRET }}
+      bootstrap_ssh_public_key: ${{ secrets.BOOTSTRAP_SSH_PUBLIC_KEY }}
+      netbird_api_token: ${{ secrets.NETBIRD_API_TOKEN }}
+      netbird_api_url: ${{ vars.NETBIRD_API_URL }}
+      ghcr_token: ${{ secrets.GHCR_TOKEN }}

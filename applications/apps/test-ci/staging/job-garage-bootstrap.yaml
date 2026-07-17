@@ -1,0 +1,84 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+    argocd.argoproj.io/sync-wave: "1"
+  name: garage-bootstrap
+spec:
+  backoffLimit: 4
+  template:
+    spec:
+      containers:
+        - command:
+            - /bin/sh
+            - -ec
+            - |
+              NS="${POD_NAMESPACE:-default}"
+              BUCKET="wirepay-kyc"
+              KEY_NAME="wirepay-garage-key"
+
+              echo "[garage-bootstrap] waiting for garage statefulset..."
+              kubectl rollout status statefulset/garage -n "$NS" --timeout=120s
+
+              POD="$(kubectl get pods -n "$NS" -l app=garage -o jsonpath='{.items[0].metadata.name}')"
+              if [ -z "$POD" ]; then
+                echo "[garage-bootstrap] no garage pod found"
+                exit 1
+              fi
+
+              g() { kubectl exec -n "$NS" "$POD" -- /garage "$@"; }
+
+              echo "[garage-bootstrap] waiting for garage RPC..."
+              for i in $(seq 1 30); do
+                if g status >/dev/null 2>&1; then break; fi
+                sleep 2
+              done
+              g status >/dev/null
+
+              NODE_ID="$(g status | grep -Eo '^[0-9a-f]{16,}' | head -1)"
+              if [ -z "$NODE_ID" ]; then
+                echo "[garage-bootstrap] could not discover node id"
+                g status
+                exit 1
+              fi
+
+              CURRENT_VERSION="$(g layout show 2>/dev/null | awk '/^Current cluster layout version:/ {print $5}')"
+              if [ -z "${CURRENT_VERSION:-}" ] || [ "$CURRENT_VERSION" = "0" ]; then
+                g layout assign "$NODE_ID" -z dc1 -c 1G
+                g layout apply --version 1
+              fi
+
+              if g bucket list | awk '{print $1}' | grep -Fxq "$BUCKET"; then
+                echo "[garage-bootstrap] bucket $BUCKET already exists"
+              else
+                g bucket create "$BUCKET"
+              fi
+
+              if g key list | grep -Fq "$GARAGE_ACCESS_KEY"; then
+                echo "[garage-bootstrap] key $GARAGE_ACCESS_KEY already imported"
+              else
+                g key import --yes -n "$KEY_NAME" "$GARAGE_ACCESS_KEY" "$GARAGE_SECRET_KEY"
+              fi
+
+              g bucket allow --read --write --owner "$BUCKET" --key "$KEY_NAME"
+          env:
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: GARAGE_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: accessKey
+                  name: garage-credentials
+            - name: GARAGE_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: secretKey
+                  name: garage-credentials
+          image: alpine/k8s:1.30.14
+          name: bootstrap
+      restartPolicy: OnFailure
+      serviceAccountName: garage-bootstrap

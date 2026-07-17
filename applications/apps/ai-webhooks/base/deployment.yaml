@@ -1,0 +1,89 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ai-webhooks-deployment
+spec:
+  replicas: 1  # Increased for leader election testing
+  revisionHistoryLimit: 1
+  selector:
+    matchLabels:
+      app: ai-webhooks
+  template:
+    metadata:
+      labels:
+        app: ai-webhooks
+    spec:
+      serviceAccountName: ai-webhooks
+      containers:
+      # - name: ai-credentials
+      #   image: ghcr.io/scape-labs/ai-creds:latest-76c9a01
+      #   env:
+      #   - name: POD_NAME
+      #     valueFrom:
+      #       fieldRef:
+      #         fieldPath: metadata.name
+      #   - name: POD_NAMESPACE
+      #     valueFrom:
+      #       fieldRef:
+      #         fieldPath: metadata.namespace
+      #   - name: LEASE_NAMESPACE
+      #     valueFrom:
+      #       fieldRef:
+      #         fieldPath: metadata.namespace
+      #   - name: WATCH_FILE
+      #     value: "/home/kosten/.qwen/oauth_creds.json"
+      #   - name: AGENT_CREDENTIALS_SYNC_IMAGE
+      #     value: ghcr.io/scape-labs/ai-creds:latest-76c9a01
+      #   volumeMounts:
+      #   - name: oauth-creds
+      #     mountPath: /home/kosten/.qwen
+      #     readOnly: false 
+      - name: ai-webhooks
+        image: ghcr.io/scape-labs/ai-webhooks:latest-2512373
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 8080
+        env:
+        - name: PORT
+          value: "8080"
+        - name: AGENT_RUNTIME
+          value: "kubernetes"
+        - name: AGENT_IMAGE
+          value: "ghcr.io/jamesdube/ai-agent:qwen-v0.0.16"
+        - name: AGENT_NAMESPACE
+          value: ai-webhooks
+        - name: LEASE_NAME
+          value: "ai-agent-lease"
+        - name: LEASE_NAMESPACE
+          value: "default"
+        - name: AGENT_GITHUB_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: ai-webhooks-secrets
+              key: github-token
+        - name: LINEAR_WEBHOOK_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: ai-webhooks-secrets
+              key: linear-webhook-secret
+        - name: LINEAR_USER_ID
+          valueFrom:
+            secretKeyRef:
+              name: ai-webhooks-secrets
+              key: linear-user-id
+        volumeMounts:
+        - name: oauth-creds
+          mountPath: /home/kosten/.qwen
+          readOnly: true
+        resources:
+          requests:
+            memory: "64Mi"
+            cpu: "250m"
+          limits:
+            memory: "128Mi"
+            cpu: "500m"
+      volumes:
+      - name: oauth-creds
+        configMap:
+          name: oauth-credentials
+          optional: true  # Won't fail if ConfigMap doesn't exist yet

@@ -1,0 +1,134 @@
+---
+# proxmox-lxc — ensure LXC containers exist on Proxmox.
+#
+# Mirrors proxmox-vm but uses the community.proxmox.proxmox module
+# (which manages LXC, vs. proxmox_kvm for KVM VMs).
+# All API calls delegate to localhost; this role does NOT SSH into containers.
+
+- name: Validate Proxmox API credentials
+  ansible.builtin.assert:
+    that:
+      - proxmox_api_token_id | default('') | length > 0
+      - proxmox_api_token_secret | default('') | length > 0
+    fail_msg: PROXMOX_API_TOKEN_ID and PROXMOX_API_TOKEN_SECRET must be set
+    quiet: true
+
+- name: Validate SSH public key
+  ansible.builtin.assert:
+    that:
+      - proxmox_ssh_public_key | default('') | length > 0
+    fail_msg: BOOTSTRAP_SSH_PUBLIC_KEY must be set
+    quiet: true
+
+- name: Build Proxmox auth header
+  ansible.builtin.set_fact:
+    _proxmox_auth: "PVEAPIToken={{ proxmox_api_user }}!{{ proxmox_api_token_id }}={{ proxmox_api_token_secret }}"
+
+- name: List available appliances from Proxmox aplinfo
+  ansible.builtin.uri:
+    url: "https://{{ proxmox_api_host }}:8006/api2/json/nodes/{{ proxmox_node }}/aplinfo"
+    method: GET
+    headers:
+      Authorization: "{{ _proxmox_auth }}"
+    validate_certs: false
+  delegate_to: localhost
+  register: _aplinfo_list
+  changed_when: false
+
+- name: Resolve LXC template filename from aplinfo
+  ansible.builtin.set_fact:
+    _lxc_template_match: "{{ _aplinfo_list.json.data | selectattr('package', 'equalto', proxmox_lxc_template_package) | list | first | default(none) }}"
+
+- name: Fail when package not found in aplinfo
+  ansible.builtin.assert:
+    that:
+      - _lxc_template_match is not none
+    fail_msg: "Proxmox aplinfo has no entry for package '{{ proxmox_lxc_template_package }}' — check `pveam available --section system` on the host"
+    quiet: true
+
+- name: Set resolved template facts
+  ansible.builtin.set_fact:
+    _lxc_template_filename: "{{ _lxc_template_match.template }}"
+    _lxc_ostemplate: "{{ proxmox_lxc_template_storage }}:vztmpl/{{ _lxc_template_match.template }}"
+
+- name: List vztmpl content on template storage
+  ansible.builtin.uri:
+    url: "https://{{ proxmox_api_host }}:8006/api2/json/nodes/{{ proxmox_node }}/storage/{{ proxmox_lxc_template_storage }}/content?content=vztmpl"
+    method: GET
+    headers:
+      Authorization: "{{ _proxmox_auth }}"
+    validate_certs: false
+  delegate_to: localhost
+  register: _vztmpl_list
+  changed_when: false
+
+- name: Set template existence fact
+  ansible.builtin.set_fact:
+    _lxc_template_exists: "{{ _vztmpl_list.json.data | selectattr('volid', 'equalto', _lxc_ostemplate) | list | length > 0 }}"
+
+- name: Download LXC OS template from Proxmox appliance repo
+  when: not _lxc_template_exists
+  ansible.builtin.uri:
+    url: "https://{{ proxmox_api_host }}:8006/api2/json/nodes/{{ proxmox_node }}/aplinfo"
+    method: POST
+    headers:
+      Authorization: "{{ _proxmox_auth }}"
+    body_format: form-urlencoded
+    body:
+      storage: "{{ proxmox_lxc_template_storage }}"
+      template: "{{ _lxc_template_filename }}"
+    validate_certs: false
+  delegate_to: localhost
+  register: _template_download
+
+- name: Wait for template download to complete
+  when: not _lxc_template_exists
+  ansible.builtin.uri:
+    url: "https://{{ proxmox_api_host }}:8006/api2/json/nodes/{{ proxmox_node }}/tasks/{{ _template_download.json.data }}/status"
+    method: GET
+    headers:
+      Authorization: "{{ _proxmox_auth }}"
+    validate_certs: false
+  delegate_to: localhost
+  register: _template_task
+  until: _template_task.json.data.status == "stopped"
+  retries: "{{ proxmox_lxc_template_download_retries }}"
+  delay: "{{ proxmox_lxc_template_download_delay }}"
+  failed_when:
+    - _template_task.json.data.status == "stopped"
+    - _template_task.json.data.exitstatus != "OK"
+
+- name: Create LXC container
+  community.proxmox.proxmox:
+    api_host: "{{ proxmox_api_host }}"
+    api_user: "{{ proxmox_api_user }}"
+    api_token_id: "{{ proxmox_api_token_id }}"
+    api_token_secret: "{{ proxmox_api_token_secret }}"
+    node: "{{ proxmox_node }}"
+    hostname: "{{ proxmox_lxc_hostname | default(inventory_hostname) }}"
+    ostemplate: "{{ _lxc_ostemplate }}"
+    cores: "{{ proxmox_lxc_cores }}"
+    memory: "{{ proxmox_lxc_memory }}"
+    swap: "{{ proxmox_lxc_swap }}"
+    disk: "{{ proxmox_lxc_storage }}:{{ proxmox_lxc_disk_size }}"
+    netif:
+      net0: "name=eth0,bridge={{ proxmox_bridge }},ip={{ ansible_host }}/{{ proxmox_subnet_prefix }},gw={{ proxmox_gateway }}"
+    nameserver: "{{ proxmox_nameserver }}"
+    pubkey: "{{ proxmox_ssh_public_key }}"
+    unprivileged: "{{ proxmox_lxc_unprivileged }}"
+    onboot: "{{ proxmox_lxc_onboot }}"
+    state: present
+    validate_certs: false
+  delegate_to: localhost
+
+- name: Start LXC container
+  community.proxmox.proxmox:
+    api_host: "{{ proxmox_api_host }}"
+    api_user: "{{ proxmox_api_user }}"
+    api_token_id: "{{ proxmox_api_token_id }}"
+    api_token_secret: "{{ proxmox_api_token_secret }}"
+    node: "{{ proxmox_node }}"
+    hostname: "{{ proxmox_lxc_hostname | default(inventory_hostname) }}"
+    state: started
+    validate_certs: false
+  delegate_to: localhost

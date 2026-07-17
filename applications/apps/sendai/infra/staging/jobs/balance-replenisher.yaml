@@ -1,0 +1,46 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: balance-replenisher
+  namespace: sendai-staging
+spec:
+  schedule: "0 */6 * * *"
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: replenisher
+              image: alpine:3.19
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  apk add --no-cache curl jq postgresql-client bash
+                  bash /scripts/balance-replenisher.sh
+              env:
+                - name: BASE_URL
+                  value: http://bulksms.sendai-staging.svc:5389
+                - name: DATABASE_HOST
+                  value: postgres.sendai-staging.svc
+                - name: DATABASE_PORT
+                  value: "5432"
+                - name: DATABASE_USER
+                  value: root
+                - name: DATABASE_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: bulksms-secrets
+                      key: DATABASE_PASSWORD
+                - name: DATABASE_NAME
+                  value: bulksms
+              volumeMounts:
+                - name: scripts
+                  mountPath: /scripts
+          volumes:
+            - name: scripts
+              configMap:
+                name: balance-replenisher-scripts
+                defaultMode: 0755

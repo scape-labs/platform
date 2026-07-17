@@ -1,0 +1,120 @@
+name: bootstrap
+on:
+  push:
+    branches: [main]
+    paths:
+      - infra/ansible/**
+      - infra/servers/**
+      - infra/clusters/**
+      - .github/workflows/ci-bootstrap.yml
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Which target (kind:name) — or 'all'"
+        default: all
+        required: true
+        type: choice
+        options:
+          - all
+          - server:mtn-zambia
+          - server:econet-lesotho
+          - cluster:test
+
+jobs:
+  plan:
+    name: "plan targets"
+    runs-on: ubuntu-22.04
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          TARGET: ${{ github.event.inputs.target }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # vpn field controls which VPN the runner joins before ansible-playbook:
+          #   netbird     — runner joins the Netbird mesh (MTN Zambia, test cluster)
+          #   forticlient — runner dials the FortiGate SSL VPN (Econet Lesotho)
+          #   none        — runner reaches the target directly
+          all_targets='[
+            {"kind":"server","name":"mtn-zambia","vpn":"netbird"},
+            {"kind":"cluster","name":"test","vpn":"netbird"}
+          ]'
+
+          if [ "$EVENT" = "workflow_dispatch" ] && [ "$TARGET" != "all" ]; then
+            KIND="${TARGET%%:*}"
+            NAME="${TARGET#*:}"
+            matrix=$(echo "$all_targets" | jq -c --arg k "$KIND" --arg n "$NAME" \
+              '{target: [.[] | select(.kind == $k and .name == $n)]}')
+          else
+            matrix=$(echo "$all_targets" | jq -c '{target: .}')
+          fi
+
+          echo "Matrix: $matrix"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  bootstrap:
+    name: "${{ matrix.target.kind }} / ${{ matrix.target.name }}"
+    needs: plan
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+
+      - name: install ansible-core
+        run: |
+          python3 -m pip install --quiet --user 'ansible-core>=2.15,<2.17'
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: install required ansible collections
+        working-directory: infra
+        run: |
+          ansible-galaxy collection install -r ansible/requirements.yml
+
+      # Loads the key into an ssh-agent for the rest of the job. Ansible picks
+      # it up transparently — no --private-key flag needed. Cleaned up in a
+      # post step automatically.
+      - name: load bootstrap ssh key
+        uses: webfactory/ssh-agent@dc588b651fe13675774614f8e6a936a468676387  # v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.BOOTSTRAP_SSH_PRIVATE_KEY }}
+
+      # ── VPN setup (per-target, runs before ansible) ─────────────────────
+      - name: setup netbird vpn
+        if: matrix.target.vpn == 'netbird'
+        uses: scape-labs/ci-actions/actions/setup-netbird@main
+        with:
+          setup-key: ${{ secrets.NETBIRD_PRODUCTION_SETUP_KEY }}
+          ping-host: 10.0.167.210
+          run-dig-on-failure: false
+
+      - name: setup forticlient vpn
+        if: matrix.target.vpn == 'forticlient'
+        uses: scape-labs/ci-actions/actions/setup-forticlient@main
+        with:
+          gateway: clientvpn2.etl.co.ls
+          port: "443"
+          username: ${{ secrets.ECONET_LESOTHO_FORTICLIENT_USERNAME }}
+          password: ${{ secrets.ECONET_LESOTHO_FORTICLIENT_PASSWORD }}
+          ping-host: 10.3.10.206
+          run-dig-on-failure: false
+
+      - name: run playbook
+        working-directory: infra
+        env:
+          ANSIBLE_HOST_KEY_CHECKING: "False"
+          ANSIBLE_CALLBACK_RESULT_FORMAT: yaml
+          NETBIRD_SETUP_KEY: ${{ secrets.NETBIRD_SETUP_KEY }}
+          K3S_CLUSTER_TOKEN: ${{ secrets.K3S_CLUSTER_TOKEN }}
+        run: |
+          # Pluralise kind for the directory ("server" → "servers").
+          DIR="${{ matrix.target.kind }}s/${{ matrix.target.name }}"
+          ansible-playbook \
+            "$DIR/playbook.yaml" \
+            -i "$DIR/hosts.yml" \
+            -u ubuntu

@@ -1,41 +1,56 @@
-# scape-labs platform monorepo
+# scape-labs platform
 
-This repository is the **platform monorepo** for scape-labs. It bundles every
-non-service cross-cutting concern into one tree so that service repositories
-can stay tiny and focus on business logic.
+The **deploy-time** repo for scape-labs: reusable CI workflows, GitOps state,
+and infrastructure as code. This repo merged the old `scape-labs/infrastructure`
+repo and handed its build-time code (`kit/`, `dsl/`, `protos/`, codegen) to the
+[services monorepo](https://github.com/scape-labs/monorepo) — see monorepo
+ADR 0002.
 
-## What lives here
+## Repository layout
 
-| Path          | Absorbed from        | Purpose                                                              |
-| ------------- | -------------------- | -------------------------------------------------------------------- |
-| `kit/`        | `scape-labs/kit`     | Shared Go framework: server, db, broker, auth, observability, …      |
-| `dsl/`        | `scape-labs/dsl`     | Deployment DSL compiler (`service.yaml` → Kubernetes manifests)      |
-| `protos/`     | (new)                | Shared `.proto` definitions (payments, ledger, common, auth, obs)    |
-| `codegen/`    | (new)                | Code generators: protoc plugins, cronfig-gen, dsl-gen                |
-| `ci-actions/` | `scape-labs/ci-actions` | Reusable GitHub Actions workflows                                |
-| `manifests/`  | (new)                | Shared Kubernetes manifests (namespaces, monitoring, secrets)        |
-| `docs/`       | (new)                | Architecture, onboarding, runbooks                                   |
-
-## Relationship to the services monorepo
-
-Phase 1 (this repo) covers the **platform**. Phase 2 will introduce a sibling
-`scape-labs/services` monorepo that contains all application services and
-imports `kit/` from this repo via a `replace` directive (or, later, a real
-module path once `kit/` is cut into its own module).
-
-See `docs/architecture/overview.md` for the full picture.
-
-## Quick start
-
-```bash
-make build      # compile everything
-make test       # run all tests
-make lint       # run golangci-lint
-make generate   # regenerate protos, codegen outputs
+```text
+.github/workflows/   Reusable CI workflows (workflow_call) + this repo's own CI
+  reusable-go-ci.yml          go build / test / lint for a module directory
+  reusable-dsl-validate.yml   validates service.yaml with the caller's dsl CLI
+  reusable-ui-build.yml       npm ci + build for a UI directory
+  reusable-deploy-*.yml       Argo Rollouts deploys (staging, prod)
+applications/        Argo CD plumbing (app-of-apps GitOps layout)
+  applications.yaml    Root app-of-apps Application
+  appsets/             ApplicationSet definitions per environment
+  apps/<app>/          Each app: base at the dir root + <env>/ overlays
+infra/               Ansible inventory, roles, and cluster/server playbooks
+scripts/             Helper scripts for infrastructure operations
+docs/                Platform runbooks, onboarding, architecture
 ```
 
-## Status
+## Split of responsibilities
 
-Proof-of-concept scaffold — every directory exists, every file is a stub.
-Nothing here is production-ready yet. See each package's README for its
-open TODOs.
+| Concern | Lives in |
+| --- | --- |
+| `kit/` Go framework, `dsl/` toolchain, `protos/` | [`monorepo`](https://github.com/scape-labs/monorepo) `libraries/`, `protos/` |
+| Reusable CI workflows | here — `.github/workflows/reusable-*.yml`, pinned by callers `@v1` |
+| GitOps state (Argo CD apps, rendered manifests) | here — `applications/` |
+| Cluster provisioning | here — `infra/` (Ansible) |
+
+Callers reference workflows as:
+
+```yaml
+uses: scape-labs/platform/.github/workflows/reusable-go-ci.yml@v1
+```
+
+## GitOps structure
+
+1. `applications/applications.yaml` points Argo CD at `applications/appsets`.
+2. `applications/appsets/<environment>.yaml` discovers deployable overlays under `applications/apps/`.
+3. Each app lives in `applications/apps/<app>/` — its base is at the root of
+   that directory, and per-environment overlays are subdirectories
+   (`applications/apps/<app>/<env>/`).
+
+Use `kustomization.yaml.disabled` to keep an overlay in Git without letting
+ApplicationSets deploy it.
+
+Compiled `service.yaml` output from the monorepo lands under
+`applications/apps/<app>/` via bot PR (the `cmp-dsl` render-at-sync plugin is
+deprecated — one renderer, one version; see monorepo ADR 0002).
+
+See `applications/README.md` for detailed application layout conventions.

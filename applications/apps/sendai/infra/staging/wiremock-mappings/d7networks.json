@@ -1,0 +1,88 @@
+{
+  "mappings": [
+    {
+      "name": "D7 SMS - Success (92%)",
+      "priority": 5,
+      "request": {
+        "method": "POST",
+        "url": "/messages/v1/send",
+        "headers": {
+          "Content-Type": {
+            "equalTo": "application/json"
+          },
+          "Authorization": {
+            "matches": "Bearer .+"
+          }
+        },
+        "bodyPatterns": [
+          {
+            "matchesJsonPath": "$.messages[0].channel"
+          },
+          {
+            "matchesJsonPath": "$.messages[0].recipients"
+          },
+          {
+            "matchesJsonPath": "$.messages[0].content"
+          }
+        ]
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "jsonBody": {
+          "request_id": "{{randomValue length=36 type='UUID'}}",
+          "status": "accepted"
+        },
+        "delayDistribution": {
+          "type": "lognormal",
+          "median": 300,
+          "sigma": 0.5
+        }
+      }
+    },
+    {
+      "name": "D7 SMS - Slow response (5%)",
+      "priority": 4,
+      "scenarioName": "d7-chaos",
+      "requiredScenarioState": "slow",
+      "request": {
+        "method": "POST",
+        "url": "/messages/v1/send"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "jsonBody": {
+          "request_id": "{{randomValue length=36 type='UUID'}}",
+          "status": "accepted"
+        },
+        "fixedDelayMilliseconds": 5000
+      }
+    },
+    {
+      "name": "D7 SMS - Service Unavailable (3%)",
+      "priority": 4,
+      "scenarioName": "d7-chaos",
+      "requiredScenarioState": "error-503",
+      "request": {
+        "method": "POST",
+        "url": "/messages/v1/send"
+      },
+      "response": {
+        "status": 503,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "jsonBody": {
+          "error": "Service temporarily unavailable",
+          "code": "SERVICE_UNAVAILABLE"
+        },
+        "fixedDelayMilliseconds": 200
+      }
+    }
+  ]
+}

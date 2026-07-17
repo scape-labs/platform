@@ -1,0 +1,6 @@
+type: ansible
+vpn:
+  provider: netbird
+  ping-host: 10.0.167.210
+ansible:
+  user: ubuntu

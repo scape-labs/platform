@@ -1,0 +1,23 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: recharge
+#  annotations:
+#    cert-manager.io/cluster-issuer: letsencrypt-production
+spec:
+  ingressClassName: nginx
+#  tls:
+#  - hosts:
+#    - api.omega.sendai.co.zw
+#    secretName: omega-recharge-tls # as expected by argocd-server
+  rules:
+    - host: api.sendai.co.zw
+      http:
+        paths:
+          - path: /api/v1/recharges
+            pathType: Prefix
+            backend:
+              service:
+                name:  recharge
+                port:
+                  number: 7060

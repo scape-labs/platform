@@ -1,0 +1,55 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: garage
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: garage
+  serviceName: garage
+  template:
+    metadata:
+      labels:
+        app: garage
+    spec:
+      containers:
+        - command:
+            - /garage
+            - server
+          env:
+            - name: GARAGE_CONFIG_FILE
+              value: /etc/garage.toml
+          image: dxflrs/garage:v1.0.1
+          name: garage
+          ports:
+            - containerPort: 3900
+              name: s3-api
+            - containerPort: 3901
+              name: rpc
+            - containerPort: 3903
+              name: admin
+          readinessProbe:
+            initialDelaySeconds: 2
+            periodSeconds: 2
+            tcpSocket:
+              port: s3-api
+          volumeMounts:
+            - mountPath: /etc/garage.toml
+              name: config
+              subPath: garage.toml
+            - mountPath: /var/lib/garage
+              name: data
+      volumes:
+        - configMap:
+            name: garage-config
+          name: config
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 2Gi

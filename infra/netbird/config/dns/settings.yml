@@ -1,0 +1,5 @@
+---
+# Netbird account-wide DNS settings. Empty — no groups have DNS
+# management disabled.
+# Reference: https://docs.netbird.io/api/resources/dns
+netbird_dns_disabled_management_groups: []

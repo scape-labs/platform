@@ -1,0 +1,8 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+patches:
+  - path: deployment-bulksms.yaml
+  - path: externalsecret-bulksms.yaml
+  - path: prometheusrule-bulksms.yaml

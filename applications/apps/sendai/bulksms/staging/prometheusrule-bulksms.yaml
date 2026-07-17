@@ -1,0 +1,28 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: bulksms
+spec:
+  groups:
+    - name: bulksms
+      rules:
+        - alert: batch-finalizer-stalled
+          annotations:
+            summary: bulksms batch finalizer stalled
+          expr: time() - max(batchv2_finalizer_last_tick_seconds) > 120{job="bulksms"}
+          for: 5m
+          labels:
+            env: staging
+            service: bulksms
+            severity: warning
+            team: platform
+        - alert: sms-dispatch-error-rate
+          annotations:
+            summary: bulksms sms dispatch error rate
+          expr: rate(sms_dispatch_failed_total[5m]) / rate(sms_dispatch_total[5m]) > 0.05{job="bulksms"}
+          for: 10m
+          labels:
+            env: staging
+            service: bulksms
+            severity: critical
+            team: platform

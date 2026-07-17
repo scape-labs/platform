@@ -1,0 +1,14 @@
+---
+- name: Provision CoreDNS LXC on Proxmox
+  hosts: coredns
+  serial: 1
+  gather_facts: false
+  roles:
+    - proxmox-lxc
+
+- name: Configure CoreDNS service
+  hosts: coredns
+  gather_facts: true
+  become: true
+  roles:
+    - coredns-server

@@ -1,0 +1,16 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../base/
+
+# Placeholder Secret for the POC. Replace REPLACE_ME with the real Postgres
+# password (or swap this whole block for an ExternalSecret pulling from
+# `secret/data/ewz/demo` in Vault, matching the ESO pattern used in
+# applications/apps/argocd/operations/clusters/operations.yaml).
+secretGenerator:
+  - name: ewz-demo-pg
+    literals:
+      - write_url=postgresql://app:REPLACE_ME@10.0.99.10:5000/postgres?sslmode=disable
+    options:
+      disableNameSuffixHash: true

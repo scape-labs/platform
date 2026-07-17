@@ -1,0 +1,67 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: e-voucher
+  name: e-voucher
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: e-voucher
+  template:
+    metadata:
+      labels:
+        app: e-voucher
+    spec:
+      containers:
+        - env:
+            - name: DATABASE_HOST
+              value: postgres
+            - name: DATABASE_NAME
+              value: evoucher
+            - name: DATABASE_PASSWORD
+              value: postgres
+            - name: DATABASE_PORT
+              value: "5432"
+            - name: DATABASE_SSL_MODE
+              value: disable
+            - name: DATABASE_USER
+              value: postgres
+            - name: DB_MIGRATIONS_DIR
+              value: /app/pkg/database/migrations
+            - name: DB_RUN_MIGRATIONS
+              value: "true"
+            - name: EMAIL_BACKEND
+              value: log
+            - name: EMAIL_FROM_ADDRESS
+              value: noreply@scape-labs.com
+            - name: EMAIL_FROM_NAME
+              value: E-Voucher
+            - name: JWT_ISSUER
+              value: e-voucher
+            - name: JWT_SECRET
+              value: dev-only-do-not-use-in-production
+            - name: LOG_LEVEL
+              value: info
+            - name: OTEL_ENABLED
+              value: "false"
+            - name: PORT
+              value: "8000"
+            - name: VOUCHER_BATCH_DIRECTORY
+              value: /tmp/e-voucher/vouchers
+          image: ghcr.io/scape-labs/e-voucher@sha256:6e46d729849b491ff8d69d5593531dc3e1929dbd5823c193e5957c10af1a9f80
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: http
+          name: e-voucher
+          ports:
+            - containerPort: 8000
+              name: http
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+      serviceAccountName: e-voucher

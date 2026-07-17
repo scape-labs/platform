@@ -1,0 +1,16 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Standalone render of the k8s-monitoring chart for the staging cluster.
+# We don't inherit from `applications/base/alloy` because the `helmCharts`
+# call bakes in `valuesFile` and can't be cleanly overlaid. The base
+# remains the Grafana Cloud configuration used by operations and
+# production; this overlay points only at the self-hosted observability
+# VM (obs-01 @ 10.0.12.20).
+helmCharts:
+  - name: k8s-monitoring
+    repo: https://grafana.github.io/helm-charts
+    version: 2.0.9
+    releaseName: alloy
+    namespace: alloy
+    valuesFile: values.yaml

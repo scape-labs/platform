@@ -1,0 +1,16 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: ewz-wvl
+  namespace: argocd
+spec:
+  description: ewz-wvl k3s cluster — west leg of the ewz cross-DC failover POC
+  sourceRepos:
+    - git@github.com:scape-labs/*
+    - https://github.com/scape-labs/*
+  destinations:
+    - server: "https://10.0.20.20:6443"
+      namespace: "*"
+  clusterResourceWhitelist:
+    - group: "*"
+      kind: "*"

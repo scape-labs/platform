@@ -1,0 +1,31 @@
+# AppProject for PR preview environments (project-002, phase-2, task-4).
+#
+# Scopes preview Applications to the staging k3s cluster and the `*-pr-*`
+# namespace glob only. The sourceRepos pattern matches every scape-labs
+# repo over HTTPS so onboarding a new service does not require a project
+# edit; per-service scoping is enforced by the per-service ApplicationSet
+# in Phase 3, which names exactly one `pullRequest.github.repo`.
+#
+# Cluster-scoped resources are restricted to Namespace only: the
+# ApplicationSet creates the per-PR namespace via `CreateNamespace=true`,
+# and no preview should be installing CRDs, ClusterRoles, or other
+# cluster-scoped resources.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: preview
+  namespace: argocd
+spec:
+  description: PR preview environments on staging k3s, one namespace per PR
+  sourceRepos:
+    - git@github.com:scape-labs/*
+    - https://github.com/scape-labs/*
+  destinations:
+    - server: "https://10.0.13.10:6443"
+      namespace: "*-pr-*"
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+  namespaceResourceWhitelist:
+    - group: "*"
+      kind: "*"

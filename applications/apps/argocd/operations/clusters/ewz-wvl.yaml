@@ -1,0 +1,35 @@
+# =============================================================================
+# Native Argo CD cluster registration for the ewz-wvl k3s cluster.
+#
+# Bootstrap path used until ESO + Vault is wired up. Once that stack is
+# healthy, switch to clusters/ewz-wvl.eso.yaml (modelled on
+# clusters/operations.yaml).
+#
+# REPLACE the three REPLACE_ME_* placeholders with base64-encoded TLS material
+# from the ewz-wvl cluster's kubeconfig before this Secret is useful. To
+# extract from a working kubeconfig:
+#
+#   yq '.clusters[0].cluster."certificate-authority-data"' ~/.kube/ewz-wvl
+#   yq '.users[0].user."client-certificate-data"'          ~/.kube/ewz-wvl
+#   yq '.users[0].user."client-key-data"'                  ~/.kube/ewz-wvl
+# =============================================================================
+apiVersion: v1
+kind: Secret
+metadata:
+  name: cluster-ewz-wvl
+  namespace: argocd
+  labels:
+    argocd.argoproj.io/secret-type: cluster
+type: Opaque
+stringData:
+  name: ewz-wvl
+  server: https://10.0.20.20:6443
+  config: |
+    {
+      "tlsClientConfig": {
+        "insecure": false,
+        "caData":   "REPLACE_ME_CA_DATA_BASE64",
+        "certData": "REPLACE_ME_CERT_DATA_BASE64",
+        "keyData":  "REPLACE_ME_KEY_DATA_BASE64"
+      }
+    }

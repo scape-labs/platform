@@ -1,7 +1,8 @@
-# .github/workflows/release.yml — how releases of the platform are cut.
+# .github/workflows/release.yml — cut a version tag for the reusable workflows.
 #
-# TODO: pin the GoReleaser config once kit/, dsl/, codegen/ each have their
-# own release pipelines.
+# Callers pin `uses: scape-labs/platform/.github/workflows/<wf>.yml@v1`.
+# Tagging vX.Y.Z here moves the floating major tag (v1) so callers pick up
+# fixes without editing every workflow reference.
 
 name: Release
 
@@ -13,17 +14,17 @@ on:
 jobs:
   release:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: actions/setup-go@v5
-        with:
-          go-version: "1.22"
-      - name: Build release binaries
+      - name: Move floating major tag
         run: |
-          # TODO: replace with GoReleaser.
-          make build
+          MAJOR=$(echo "${GITHUB_REF_NAME}" | cut -d. -f1)
+          git tag -f "${MAJOR}" "${GITHUB_REF_NAME}"
+          git push -f origin "${MAJOR}"
       - name: Create GitHub release
         uses: softprops/action-gh-release@v2
         with:

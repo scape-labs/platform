@@ -1,0 +1,85 @@
+githubConfigUrl: https://github.com/scape-labs
+githubConfigSecret: arc-github-secret
+
+runnerScaleSetLabels: 
+  - ubuntu-22.04
+  - selfhosted
+  - amd64
+
+minRunners: 1
+maxRunners: 2
+
+controllerServiceAccount:
+  namespace: arc
+  name: arc-gha-rs-controller
+
+template:
+  metadata:
+    labels:
+      app: arc-runner
+      runner-size: large
+      runner-arch: amd64
+  spec:
+    nodeSelector:
+      kubernetes.io/arch: amd64
+    initContainers:
+      - name: init-dind-externals
+        image: ghcr.io/actions/actions-runner:latest
+        command: ["cp", "-r", "-v", "/home/runner/externals/.", "/home/runner/tmpDir/"]
+        volumeMounts:
+          - name: dind-externals
+            mountPath: /home/runner/tmpDir
+    containers:
+      - name: runner
+        image: ghcr.io/actions/actions-runner:latest
+        command: ["/home/runner/run.sh"]
+        securityContext:
+          capabilities:
+            add:
+              - NET_ADMIN
+        env:
+          - name: DOCKER_HOST
+            value: unix:///var/run/docker.sock
+        volumeMounts:
+          - name: work
+            mountPath: /home/runner/_work
+          - name: dind-sock
+            mountPath: /var/run
+          - name: dev-net-tun
+            mountPath: /dev/net/tun
+        resources:
+          requests:
+            memory: 2Gi
+          limits:
+            memory: 4Gi
+      - name: dind
+        image: docker:dind
+        args:
+          - dockerd
+          - --host=unix:///var/run/docker.sock
+          - --group=123
+        securityContext:
+          privileged: true
+        volumeMounts:
+          - name: work
+            mountPath: /home/runner/_work
+          - name: dind-sock
+            mountPath: /var/run
+          - name: dind-externals
+            mountPath: /home/runner/externals
+        resources:
+          requests:
+            memory: 1Gi
+          limits:
+            memory: 4Gi
+    volumes:
+      - name: work
+        emptyDir: {}
+      - name: dind-sock
+        emptyDir: {}
+      - name: dind-externals
+        emptyDir: {}
+      - name: dev-net-tun
+        hostPath:
+          path: /dev/net/tun
+          type: CharDevice

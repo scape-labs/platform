@@ -1,0 +1,23 @@
+# reusable-deploy-staging.yml
+#
+# TODO: pin kubeconfig secret name; add drift-detection step.
+
+name: Reusable Deploy Staging
+
+on:
+  workflow_call:
+    inputs:
+      service-yaml:
+        type: string
+        default: "service.yaml"
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+      - run: (cd libraries/dsl && go run ./cmd/dsl apply --env staging --file "${GITHUB_WORKSPACE}/${{ inputs.service-yaml }}")

@@ -1,0 +1,18 @@
+{{ coredns_zone }}:{{ coredns_listen_port }} {
+    hosts /dev/null {
+{% for record in coredns_internal_records %}
+        {{ record.ip }} {{ record.hostname }}.{{ coredns_zone }} {{ record.hostname }}
+{% endfor %}
+        ttl {{ coredns_record_ttl }}
+    }
+    log
+    errors
+}
+
+.:{{ coredns_listen_port }} {
+    cache {{ coredns_cache_ttl }}
+    forward . {% for r in coredns_upstream_resolvers %}{{ r }}{% if not loop.last %} {% endif %}{% endfor %}
+
+    log
+    errors
+}

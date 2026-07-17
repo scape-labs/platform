@@ -1,0 +1,39 @@
+---
+# Stretched Patroni Postgres cluster across ewz-wvl + ewz-mtr,
+# with a third etcd member (witness) on the operations DC for quorum.
+#
+# Topology:
+#   master:        ewz-wvl-pg-01                           (PG primary + etcd voter)
+#   replica:       ewz-wvl-pg-02                           (PG sync standby, same DC)
+#                  ewz-mtr-pg-01                           (PG standby + etcd voter)
+#   etcd_cluster:  ewz-wvl-pg-01 + ewz-mtr-pg-01 + witness (3 voters across 3 sites)
+
+- name: Provision PG cluster VMs on Proxmox
+  hosts: all
+  serial: 1
+  gather_facts: false
+  roles:
+    - proxmox-vm
+
+- name: Configure OS baseline
+  hosts: all
+  gather_facts: true
+  become: true
+  roles:
+    - os-baseline
+    - os-tuning
+    - scape-deploy-user
+
+- name: Join Netbird mesh
+  hosts: all
+  gather_facts: false
+  become: true
+  vars:
+    netbird_setup_key: "{{ lookup('env', 'NETBIRD_SETUP_KEY') }}"
+  roles:
+    - netbird-peer
+
+# Hands off to the upstream Autobase playbook (vitabaks.autobase, pinned in
+# infra/ansible/requirements.yml). It walks the etcd_cluster, master, and
+# replica groups defined in hosts.yml to install etcd, Patroni, and Postgres.
+- import_playbook: vitabaks.autobase.deploy_pgcluster

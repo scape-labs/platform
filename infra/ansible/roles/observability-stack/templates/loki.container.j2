@@ -1,0 +1,19 @@
+[Unit]
+Description=Loki (monolithic)
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image={{ observability_loki_image }}
+ContainerName=loki
+Network=host
+Volume={{ observability_loki_config_dir }}/loki.yaml:/etc/loki/loki.yaml:ro,Z
+Volume={{ observability_loki_data_dir }}:/var/lib/loki:Z
+Exec=-config.file=/etc/loki/loki.yaml
+
+[Service]
+Restart=always
+TimeoutStartSec=120
+
+[Install]
+WantedBy=multi-user.target

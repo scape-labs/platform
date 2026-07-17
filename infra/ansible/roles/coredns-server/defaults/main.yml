@@ -1,0 +1,23 @@
+---
+# CoreDNS upstream binary install (Debian dropped the package, so we
+# pull the release tarball straight from github.com/coredns/coredns).
+coredns_version: "1.12.0"
+coredns_arch: amd64
+coredns_install_dir: /usr/local/bin
+
+coredns_zone: scape.internal
+coredns_listen_port: 53
+
+# Upstream resolvers used by the catchall (.) server block
+coredns_upstream_resolvers:
+  - 8.8.8.8
+  - 1.1.1.1
+
+# TTLs (seconds)
+coredns_cache_ttl: 300
+coredns_record_ttl: 300
+
+# Inline A records served authoritatively for {{ coredns_zone }}.
+# Each entry: { hostname: <short>, ip: <addr> }
+# Both `<short>.{{ coredns_zone }}` and `<short>` resolve to the IP.
+coredns_internal_records: []

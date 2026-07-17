@@ -1,0 +1,27 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bulksms
+spec:
+  replicas: 3
+  template:
+    spec:
+      containers:
+        - name: bulksms # Must match the container name in the base
+          image: ghcr.io/scape-labs/bulksms:0.2.0-fix-multi-auth-get-sms-276c5e7 # Updated with gobit ConnectionManager fix
+          env:
+            - name: DB_HOST
+              value: 10.100.2.10 # The new production DB IP
+            - name: DB_PORT
+              value: "3306"
+            - name: LOG_LEVEL
+              value: "info"
+            - name: RABBITMQ_VHOST
+              value: sendai.production
+            - name: LOG_HTTP
+              value: "true"
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: bulksms-credentials
+                  key: MYSQL_DATABASE_PASSWORD

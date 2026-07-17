@@ -1,0 +1,109 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: bulksms
+  name: bulksms
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: bulksms
+  template:
+    metadata:
+      labels:
+        app: bulksms
+    spec:
+      containers:
+        - env:
+            - name: APP_ENV
+              value: production
+            - name: APP_MAX_RPS
+              value: "50"
+            - name: APP_NAME
+              value: bulksms
+            - name: BATCH_DISPATCH_CONSUMERS
+              value: "20"
+            - name: BATCH_MAX_FILE_SIZE
+              value: "52428800"
+            - name: BATCH_MAX_ROW_COUNT
+              value: "1000000"
+            - name: D7_GATEWAY_BASE_URL
+              value: https://api.d7networks.com
+            - name: DATABASE_HOST
+              value: ""
+            - name: DATABASE_NAME
+              value: ""
+            - name: DATABASE_PASSWORD
+              value: ""
+            - name: DATABASE_PORT
+              value: "5432"
+            - name: DATABASE_USER
+              value: ""
+            - name: DB_MIGRATIONS_DIR
+              value: /app/migrations
+            - name: DB_RUN_MIGRATIONS
+              value: "true"
+            - name: ECONET_GATEWAY_URL
+              value: ""
+            - name: ECONET_PORTAL_BASE_URL
+              value: ""
+            - name: EMAIL_FROM_ADDRESS
+              value: info@sendai.co.zw
+            - name: EMAIL_FROM_NAME
+              value: Sendai
+            - name: ESOL_GATEWAY_BASE_URL
+              value: ""
+            - name: LEVEL1_BATCH_LIMIT
+              value: "1000"
+            - name: LOG_HTTP
+              value: "false"
+            - name: LOG_SQL
+              value: "false"
+            - name: OPS_EMAIL_ADDRESS
+              value: ops@sendai.co.zw
+            - name: PAYMENT_GATEWAY_BASE_URL
+              value: ""
+            - name: PAYMENT_GATEWAY_WEBHOOK_BASE
+              value: ""
+            - name: PORT
+              value: "5389"
+            - name: RABBITMQ_HOST
+              value: ""
+            - name: RABBITMQ_PORT
+              value: "5672"
+            - name: RABBITMQ_VHOST
+              value: bulksms
+            - name: RATE_LIMIT_ECONET
+              value: "50"
+            - name: RATE_LIMIT_INTERNATIONAL
+              value: "20"
+            - name: RATE_LIMIT_NETONE
+              value: "30"
+            - name: RATE_LIMIT_TELECEL
+              value: "30"
+            - name: REDIS_HOST
+              value: ""
+            - name: REDIS_PORT
+              value: "6379"
+            - name: SINGLE_DISPATCH_CONSUMERS
+              value: "10"
+            - name: STORAGE_BACKEND
+              value: local
+            - name: STORAGE_LOCAL_PATH
+              value: /app/batches
+          image: ghcr.io/scape-labs/bulksms@sha256:369a854eb2e9253ddd9c5f59c369c6cfefe5aff6333e0edc433fddfff54870c8
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: http
+          name: bulksms
+          ports:
+            - containerPort: 5389
+              name: http
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+      serviceAccountName: bulksms

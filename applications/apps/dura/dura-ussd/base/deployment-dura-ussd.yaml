@@ -1,0 +1,37 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: dura-ussd
+  name: dura-ussd
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: dura-ussd
+  template:
+    metadata:
+      labels:
+        app: dura-ussd
+    spec:
+      containers:
+        - env:
+            - name: LOG_LEVEL
+              value: info
+            - name: PORT
+              value: "8000"
+          image: ghcr.io/scape-labs/dura-ussd@sha256:a4502d48ff9ebb689f5b55f6a7e7942d5913492a3f7918bfc06c265e6efb3cfe
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: http
+          name: dura-ussd
+          ports:
+            - containerPort: 8000
+              name: http
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+      serviceAccountName: dura-ussd

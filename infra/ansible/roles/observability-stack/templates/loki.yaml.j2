@@ -1,0 +1,39 @@
+# Loki monolithic mode for POC — single binary, filesystem storage.
+# Ruler points at the Mimir-hosted Alertmanager so log-based alerts route
+# the same way as metric-based alerts.
+auth_enabled: false
+
+server:
+  http_listen_port: {{ observability_loki_port }}
+  grpc_listen_port: 9096
+  log_level: info
+
+common:
+  instance_addr: 127.0.0.1
+  path_prefix: /var/lib/loki
+  storage:
+    filesystem:
+      chunks_directory: /var/lib/loki/chunks
+      rules_directory: /var/lib/loki/rules
+  replication_factor: 1
+  ring:
+    kvstore:
+      store: inmemory
+
+schema_config:
+  configs:
+    - from: 2024-01-01
+      store: tsdb
+      object_store: filesystem
+      schema: v13
+      index:
+        prefix: index_
+        period: 24h
+
+ruler:
+  alertmanager_url: http://localhost:{{ observability_mimir_port }}/alertmanager
+
+limits_config:
+  # Enables the /loki/api/v1/index/volume endpoint that Grafana's Explore
+  # uses to render the log-volume histogram above query results.
+  volume_enabled: true

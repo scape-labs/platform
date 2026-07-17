@@ -1,0 +1,29 @@
+# RBAC patch granting CI local accounts the minimum permissions required
+# by GitHub Actions deployment jobs.
+#
+# `preview-ci` is read/sync-only and scoped to the `preview` project.
+# The ApplicationSet controller, not CI, creates and deletes preview
+# Applications, so this account intentionally has no `create`, `update`,
+# or `delete` on applications.
+#
+# `gitops-ci` is read-only and scoped to environment projects used by
+# k8s-gitops deployment jobs. CI pushes manifests to this repository and
+# waits for Argo CD to reconcile; it does not trigger syncs directly.
+#
+# Token rotation: the JWT issued by `argocd account generate-token` has
+# no expiry by default. Prefer `--expires-in` when issuing new tokens and
+# store the generated JWT in GitHub Actions as argocd_auth_token.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-rbac-cm
+  namespace: argocd
+data:
+  policy.csv: |
+    p, role:preview-ci, applications, get, preview/*, allow
+    p, role:preview-ci, applications, sync, preview/*, allow
+    g, preview-ci, role:preview-ci
+    p, role:gitops-ci, applications, get, staging/*, allow
+    p, role:gitops-ci, applications, get, production/*, allow
+    g, gitops-ci, role:gitops-ci
+  policy.default: role:readonly

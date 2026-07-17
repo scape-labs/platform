@@ -1,0 +1,13 @@
+---
+# Run our own baseline against every node in the cluster first, then hand
+# control to the upstream k3s.orchestration collection (installed via
+# infra/ansible/requirements.yml at pinned version 1.2.0).
+- name: Cluster baseline (scape-labs)
+  hosts: k3s_cluster
+  become: true
+  roles:
+    - os-baseline
+    - os-tuning
+    - scape-deploy-user
+
+- import_playbook: k3s.orchestration.site

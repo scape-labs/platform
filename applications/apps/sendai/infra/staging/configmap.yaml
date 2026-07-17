@@ -1,0 +1,64 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bulksms-config
+  namespace: sendai-staging
+data:
+  # Kit framework: server
+  PORT: "5389"
+  # Kit framework: database
+  DATABASE_HOST: postgres.sendai-staging.svc
+  DATABASE_PORT: "5432"
+  DATABASE_USER: root
+  DATABASE_NAME: bulksms
+  DATABASE_SSL_MODE: disable
+  DATABASE_MAX_OPEN_CONNS: "20"
+  DATABASE_MAX_IDLE_CONNS: "5"
+  # Kit framework: broker
+  RABBITMQ_HOST: rabbitmq.sendai-staging.svc
+  RABBITMQ_PORT: "5672"
+  RABBITMQ_USER: guest
+  RABBITMQ_VHOST: bulksms
+  RABBITMQ_EXCHANGE: sendai.events
+  # Kit framework: redis
+  REDIS_HOST: valkey.sendai-staging.svc
+  REDIS_PORT: "6379"
+  # Kit framework: observability
+  OTEL_ENABLED: "true"
+  OTEL_COLLECTOR_ENDPOINT: otel-collector.sendai-staging.svc:4317
+  OTEL_SAMPLE_RATE: "1.0"
+  OTEL_METRIC_INTERVAL_SECONDS: "15"
+  # Kit framework: logging
+  LOG_LEVEL: info
+  LOG_FORMAT: json
+  # App: migrations
+  DB_MIGRATIONS_DIR: /app/migrations
+  DB_RUN_MIGRATIONS: "true"
+  # App: environment
+  APP_ENV: staging
+  # App: operator gateways (all through WireMock)
+  ECONET_GATEWAY_URL: http://wiremock.sendai-staging.svc:8080/client/api/sendmessage
+  ESOL_GATEWAY_BASE_URL: http://wiremock.sendai-staging.svc:8080
+  ESOL_GATEWAY_ACCOUNT: staging
+  ESOL_GATEWAY_USERNAME: staging
+  D7_GATEWAY_BASE_URL: http://wiremock.sendai-staging.svc:8080
+  ECONET_PORTAL_BASE_URL: http://wiremock.sendai-staging.svc:8080
+  # App: payments
+  PAYMENT_GATEWAY_BASE_URL: http://wiremock.sendai-staging.svc:8080
+  PAYMENT_GATEWAY_WEBHOOK_BASE: http://bulksms.sendai-staging.svc:5389
+  # App: email
+  MAILPIT_URL: http://mailpit.sendai-staging.svc:8025
+  # App: rate limits (per second)
+  RATE_LIMIT_ECONET: "50"
+  RATE_LIMIT_NETONE: "30"
+  RATE_LIMIT_TELECEL: "30"
+  RATE_LIMIT_INTERNATIONAL: "20"
+  # App: dispatch
+  SINGLE_DISPATCH_CONSUMERS: "20"
+  BATCH_DISPATCH_CONSUMERS: "20"
+  # App: batch
+  BATCH_WORKER_POOL_SIZE: "4"
+  BATCH_MAX_ROW_COUNT: "1000000"
+  BATCH_MAX_FILE_SIZE: "52428800"
+  STORAGE_BACKEND: local
+  STORAGE_LOCAL_PATH: /app/.batches

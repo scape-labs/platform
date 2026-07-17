@@ -1,0 +1,59 @@
+---
+# Play 1: Provision VMs on Proxmox (API calls, no SSH needed).
+- name: Provision VMs on Proxmox
+  hosts: k3s_cluster
+  serial: 1
+  gather_facts: false
+  roles:
+    - proxmox-vm
+
+# Play 2: OS baseline (SSH required)
+- name: Configure OS baseline
+  hosts: k3s_cluster
+  gather_facts: true
+  become: true
+  roles:
+    - os-baseline
+    - scape-deploy-user
+
+# Play 2.5: Join Netbird mesh so the cluster can reach VPN-only destinations.
+- name: Join Netbird mesh
+  hosts: k3s_cluster
+  gather_facts: false
+  become: true
+  vars:
+    netbird_setup_key: "{{ lookup('env', 'NETBIRD_SETUP_KEY') }}"
+  roles:
+    - netbird-peer
+
+# Play 3: K3s cluster prep (all nodes)
+- name: K3s cluster prep
+  hosts: k3s_cluster
+  gather_facts: true
+  become: true
+  roles:
+    - role: k3s.orchestration.prereq
+
+# Play 4: K3s server
+- name: Setup K3s server
+  hosts: server
+  gather_facts: false
+  become: true
+  roles:
+    - role: k3s.orchestration.k3s_server
+
+# Play 5: K3s agent (no-op for single-node clusters; agent group is empty)
+- name: Setup K3s agent
+  hosts: agent
+  gather_facts: false
+  become: true
+  roles:
+    - role: k3s.orchestration.k3s_agent
+
+# Play 6: K3s private-registry credentials (containerd auth for ghcr.io)
+- name: Configure private-registry credentials for containerd
+  hosts: k3s_cluster
+  gather_facts: false
+  become: true
+  roles:
+    - k3s-registries

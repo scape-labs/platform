@@ -1,0 +1,35 @@
+---
+# Image versions
+observability_grafana_image: docker.io/grafana/grafana:13.0.1
+observability_mimir_image: docker.io/grafana/mimir:2.17.10
+observability_loki_image: docker.io/grafana/loki:3.7.1
+
+# Ports (Network=host — bind on the VM's IP)
+observability_grafana_port: 3000
+observability_mimir_port: 9009
+observability_loki_port: 3100
+
+# Data directories on the host
+observability_data_root: /var/lib
+observability_grafana_data_dir: "{{ observability_data_root }}/grafana"
+observability_mimir_data_dir: "{{ observability_data_root }}/mimir"
+observability_loki_data_dir: "{{ observability_data_root }}/loki"
+
+# Config directories on the host
+observability_mimir_config_dir: /etc/mimir
+observability_loki_config_dir: /etc/loki
+observability_grafana_provisioning_dir: /etc/grafana/provisioning
+
+# Container UIDs from the official images
+observability_grafana_uid: 472
+observability_mimir_uid: 10001
+observability_loki_uid: 10001
+
+# Quadlet drop-in directory (matches setup-podman role)
+observability_quadlet_dir: /etc/containers/systemd
+
+# Initial Grafana admin password — override per-host and rotate after first login
+observability_grafana_admin_password: admin
+
+# External URL the Alertmanager advertises for callbacks (silence links etc.)
+observability_external_host: "{{ ansible_host }}"

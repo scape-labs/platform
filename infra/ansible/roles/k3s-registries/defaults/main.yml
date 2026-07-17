@@ -1,0 +1,17 @@
+---
+# k3s-registries — provisions /etc/rancher/k3s/registries.yaml so containerd
+# authenticates to private registries (currently ghcr.io) without requiring
+# per-namespace docker-registry Secrets.
+
+# Username for ghcr.io. A GitHub username (PAT auth) or app slug suffixed
+# with `[bot]` (GitHub App installation token).
+k3s_registries_ghcr_username: "{{ lookup('env', 'GHCR_USERNAME') | default('scape-labs-deploy-bot', true) }}"
+
+# Token for ghcr.io. Sourced from the GHCR_TOKEN env var the CI workflow
+# exports from the matching repository secret. Leave empty to skip the role
+# (intentional: lets unrelated playbook runs proceed without the secret).
+k3s_registries_ghcr_token: "{{ lookup('env', 'GHCR_TOKEN') | default('', true) }}"
+
+# Where containerd looks for the file. k3s docs are explicit about this
+# path and the strict 0600 permission requirement.
+k3s_registries_path: /etc/rancher/k3s/registries.yaml

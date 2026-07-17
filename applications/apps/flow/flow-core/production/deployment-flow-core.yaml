@@ -1,0 +1,53 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flow-core
+spec:
+  template:
+    spec:
+      containers:
+        - env:
+            - name: DATABASE_HOST
+              value: 10.100.2.10
+            - name: DATABASE_NAME
+              value: flow
+            - name: DATABASE_PASSWORD
+              value: null
+              valueFrom:
+                secretKeyRef:
+                  key: DATABASE_PASSWORD
+                  name: flow-core
+            - name: DATABASE_USER
+              value: null
+              valueFrom:
+                secretKeyRef:
+                  key: DATABASE_USERNAME
+                  name: flow-core
+            - name: INTERNAL_SERVICE_TOKEN
+              value: internaltoken-aefryhfvg876utrgef7erkgct
+            - name: JWTSecret
+              valueFrom:
+                secretKeyRef:
+                  key: JWTSecret
+                  name: flow-core
+            - name: MSISDN_HASH_SALT
+              value: 8ofi84ND
+            - name: RABBITMQ_HOST
+              value: 10.100.2.10
+            - name: RABBITMQ_PASSWORD
+              value: null
+              valueFrom:
+                secretKeyRef:
+                  key: RABBITMQ_PASSWORD
+                  name: flow-core
+            - name: RABBITMQ_USER
+              value: null
+              valueFrom:
+                secretKeyRef:
+                  key: RABBITMQ_USERNAME
+                  name: flow-core
+            - name: RABBITMQ_VHOST
+              value: flow.production
+            - name: STORAGE_BACKEND
+              value: file
+          name: flow-core

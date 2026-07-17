@@ -1,0 +1,55 @@
+# applications/appsets/operations.yaml
+#
+# Operations environment ApplicationSet.
+#
+# Supported overlay layouts:
+#   applications/apps/<app>/operations
+#   applications/apps/<domain>/<service>/operations
+#   applications/apps/<app>/operations/<variant>
+#
+---
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: operations-applications
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - git:
+        repoURL: git@github.com:scape-labs/infrastructure.git
+        revision: main
+        files:
+          - path: "applications/apps/*/operations/kustomization.yaml"
+          - path: "applications/apps/*/*/operations/kustomization.yaml"
+          - path: "applications/apps/*/operations/*/kustomization.yaml"
+  template:
+    metadata:
+      name: '{{- $p := splitList "/" .path.path -}}{{- if eq (len $p) 4 -}}{{index $p 2}}-operations{{- else if eq (index $p 3) "operations" -}}{{index $p 2}}-{{index $p 4}}-operations{{- else -}}{{index $p 2}}-{{index $p 3}}-operations{{- end -}}'
+      annotations:
+        argocd.argoproj.io/compare-options: ServerSideDiff=false
+      labels:
+        environment: operations
+        app: '{{- $p := splitList "/" .path.path -}}{{index $p 2}}'
+    spec:
+      project: '{{- $p := splitList "/" .path.path -}}{{- if eq (index $p 2) "argocd" -}}default{{- else -}}operations{{- end -}}'
+      source:
+        repoURL: git@github.com:scape-labs/infrastructure.git
+        targetRevision: main
+        path: '{{.path.path}}'
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: '{{- $p := splitList "/" .path.path -}}{{index $p 2}}'
+      ignoreDifferences:
+        - group: admissionregistration.k8s.io
+          kind: ValidatingWebhookConfiguration
+          jqPathExpressions:
+            - .webhooks[]?.clientConfig.caBundle
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+          - ServerSideApply=true

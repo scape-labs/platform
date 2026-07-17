@@ -1,0 +1,9 @@
+---
+- name: Join Proxmox host to NetBird as the homelab routing peer
+  hosts: proxmox
+  gather_facts: true
+  become: true
+  vars:
+    netbird_setup_key: "{{ lookup('env', 'NETBIRD_SETUP_KEY') }}"
+  roles:
+    - netbird-peer

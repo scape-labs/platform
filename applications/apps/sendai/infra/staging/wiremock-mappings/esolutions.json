@@ -1,0 +1,91 @@
+{
+  "mappings": [
+    {
+      "name": "eSolutions SMS - Success (90%)",
+      "priority": 5,
+      "request": {
+        "method": "POST",
+        "url": "/bmg/api/single",
+        "bodyPatterns": [
+          {
+            "matchesJsonPath": "$.originator"
+          },
+          {
+            "matchesJsonPath": "$.destination"
+          },
+          {
+            "matchesJsonPath": "$.messageText"
+          }
+        ]
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\n  \"originator\": \"{{jsonPath request.body '$.originator'}}\",\n  \"destination\": \"{{jsonPath request.body '$.destination'}}\",\n  \"messageText\": \"{{jsonPath request.body '$.messageText'}}\",\n  \"messageId\": \"V{{randomValue length=13 type='NUMERIC'}}\",\n  \"messageReference\": \"{{jsonPath request.body '$.messageReference'}}\",\n  \"status\": \"PENDING\",\n  \"messageDate\": \"{{now format='yyyyMMddHHmmss'}}\",\n  \"charge\": 1,\n  \"scheduled\": false,\n  \"messageValidity\": \"\",\n  \"sendDateTime\": \"\",\n  \"isLocal\": true\n}",
+        "delayDistribution": {
+          "type": "lognormal",
+          "median": 150,
+          "sigma": 0.3
+        }
+      }
+    },
+    {
+      "name": "eSolutions SMS - Slow response (5%)",
+      "priority": 4,
+      "scenarioName": "esol-chaos",
+      "requiredScenarioState": "slow",
+      "request": {
+        "method": "POST",
+        "url": "/bmg/api/single"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\n  \"originator\": \"Sendai\",\n  \"destination\": \"263710000000\",\n  \"messageText\": \"test\",\n  \"messageId\": \"V00000000000000\",\n  \"messageReference\": \"ref\",\n  \"status\": \"PENDING\",\n  \"messageDate\": \"{{now format='yyyyMMddHHmmss'}}\",\n  \"charge\": 1,\n  \"scheduled\": false,\n  \"isLocal\": true\n}",
+        "fixedDelayMilliseconds": 4000
+      }
+    },
+    {
+      "name": "eSolutions SMS - Server Error (3%)",
+      "priority": 4,
+      "scenarioName": "esol-chaos",
+      "requiredScenarioState": "error-500",
+      "request": {
+        "method": "POST",
+        "url": "/bmg/api/single"
+      },
+      "response": {
+        "status": 503,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "jsonBody": {
+          "error": "Service temporarily unavailable"
+        },
+        "fixedDelayMilliseconds": 50
+      }
+    },
+    {
+      "name": "eSolutions SMS - Malformed response (2%)",
+      "priority": 4,
+      "scenarioName": "esol-chaos",
+      "requiredScenarioState": "malformed",
+      "request": {
+        "method": "POST",
+        "url": "/bmg/api/single"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"originator\": \"truncated...",
+        "fixedDelayMilliseconds": 100
+      }
+    }
+  ]
+}

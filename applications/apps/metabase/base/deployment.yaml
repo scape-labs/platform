@@ -1,0 +1,39 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: metabase
+spec:
+  replicas: 1
+  revisionHistoryLimit: 1
+  selector:
+    matchLabels:
+      app: metabase
+  template:
+    metadata:
+      labels:
+        app: metabase
+    spec:
+      containers:
+        - name: metabase
+          image: metabase/metabase:v0.52.4.4
+          ports:
+            - containerPort: 3000  # Adjust the port as needed
+          env:
+            - name: MB_DB_TYPE
+              value: "mysql"
+            - name: MB_DB_DBNAME
+              value: "metabase"
+            - name: MB_DB_PORT
+              value: "3306"
+            - name: MB_DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: database-credentials
+                  key: MYSQL_USER
+            - name: MB_DB_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: database-credentials
+                  key: MYSQL_PASSWORD
+            - name: MB_DB_HOST
+              value: "10.100.2.10"

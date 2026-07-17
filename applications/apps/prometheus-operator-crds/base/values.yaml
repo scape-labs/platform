@@ -1,0 +1,8 @@
+# Standalone CRDs for kube-prometheus-stack / prometheus-operator.
+#
+# This chart installs ONLY the CRDs (Prometheus, Alertmanager, ServiceMonitor,
+# PodMonitor, PrometheusRule, Probe, etc.) so that workloads on this cluster
+# can create those custom resources without running the full operator.
+#
+# Alloy (k8s-monitoring) consumes PrometheusRule objects and ships them to
+# Mimir; it does NOT bring the CRDs itself.

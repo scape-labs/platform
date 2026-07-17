@@ -1,0 +1,62 @@
+---
+# Netbird access policies. Default deny — every allowed flow must appear here.
+# Source of truth for the design + rationale: docs/netbird.md
+netbird_policies:
+  - name: admins-everywhere
+    description: Humans (admins group) reach every peer for ssh/kubectl/UIs.
+    enabled: true
+    rules:
+      - name: all
+        sources: [admins]
+        destinations: [cluster-operations, cluster-staging, cluster-test, cluster-production, infra-proxmox]
+        protocol: all
+        action: accept
+    state: present
+
+  - name: ops-argocd-to-prod
+    description: ArgoCD on operations registers prod cluster as a destination.
+    enabled: true
+    rules:
+      - name: kube-api
+        sources: [cluster-operations]
+        destinations: [cluster-production]
+        protocol: tcp
+        ports: ["6443"]
+        action: accept
+    state: present
+
+  - name: ci-egress-to-staging
+    description: CI provisions/deploys against staging cluster.
+    enabled: true
+    rules:
+      - name: ssh-and-kube
+        sources: [role-ci-egress]
+        destinations: [cluster-staging]
+        protocol: tcp
+        ports: ["22", "6443"]
+        action: accept
+    state: present
+
+  - name: ci-egress-to-test
+    description: CI provisions/deploys against sandbox test cluster.
+    enabled: true
+    rules:
+      - name: ssh-and-kube
+        sources: [role-ci-egress]
+        destinations: [cluster-test]
+        protocol: tcp
+        ports: ["22", "6443"]
+        action: accept
+    state: present
+
+  - name: ci-egress-to-proxmox
+    description: CI calls Proxmox API to clone/start VMs.
+    enabled: true
+    rules:
+      - name: proxmox-api
+        sources: [role-ci-egress]
+        destinations: [infra-proxmox]
+        protocol: tcp
+        ports: ["8006"]
+        action: accept
+    state: present

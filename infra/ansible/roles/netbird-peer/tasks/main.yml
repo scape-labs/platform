@@ -1,0 +1,55 @@
+---
+- name: Ensure apt keyrings directory exists
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Add Netbird apt signing key
+  ansible.builtin.get_url:
+    url: https://pkgs.netbird.io/debian/public.key
+    dest: /etc/apt/keyrings/netbird.asc
+    mode: "0644"
+
+- name: Add Netbird apt repository
+  ansible.builtin.apt_repository:
+    repo: "deb [signed-by=/etc/apt/keyrings/netbird.asc] https://pkgs.netbird.io/debian stable main"
+    filename: netbird
+    state: present
+    update_cache: true
+
+- name: Remove legacy netbird.gpg keyring (ASCII saved with binary extension)
+  ansible.builtin.file:
+    path: /etc/apt/keyrings/netbird.gpg
+    state: absent
+
+- name: Install netbird
+  ansible.builtin.apt:
+    name: netbird
+    state: present
+
+- name: Fail fast if no Netbird setup key was provided
+  ansible.builtin.fail:
+    msg: >-
+      netbird_setup_key is empty. Make sure NETBIRD_SETUP_KEY is exported to
+      ansible-playbook (the reusable workflow does this from
+      secrets.netbird_setup_key).
+  when: netbird_setup_key | default('') | length == 0
+
+- name: Check current mesh status
+  ansible.builtin.command: netbird status --json
+  register: nb_status
+  changed_when: false
+  failed_when: false
+
+- name: Parse Netbird status
+  ansible.builtin.set_fact:
+    nb_daemon_status: >-
+      {{ (nb_status.stdout | from_json).daemonStatus | default('') if nb_status.rc == 0 else '' }}
+
+- name: Join the Netbird mesh
+  ansible.builtin.command: "netbird up --setup-key {{ netbird_setup_key }}"
+  no_log: true
+  when: nb_daemon_status != 'Connected'

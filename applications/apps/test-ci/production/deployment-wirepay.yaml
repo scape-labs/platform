@@ -1,0 +1,40 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wirepay
+spec:
+  template:
+    spec:
+      containers:
+        - env:
+            - name: DATABASE_HOST
+              value: 10.100.2.10
+            - name: DATABASE_NAME
+              value: wirepay
+            - name: DATABASE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: DATABASE_PASSWORD
+                  name: wirepay
+            - name: DATABASE_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  key: DATABASE_USERNAME
+                  name: wirepay
+            - name: RABBITMQ_HOST
+              value: 10.100.2.10
+            - name: RABBITMQ_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: RABBITMQ_USERNAME
+                  name: wirepay
+            - name: RABBITMQ_USER
+              valueFrom:
+                secretKeyRef:
+                  key: RABBITMQ_USERNAME
+                  name: wirepay
+            - name: RABBITMQ_VHOST
+              value: wirepay
+            - name: STORAGE_BACKEND
+              value: file
+          name: wirepay

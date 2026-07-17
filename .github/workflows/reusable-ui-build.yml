@@ -1,0 +1,33 @@
+# reusable-ui-build.yml
+#
+# npm ci + build for one UI directory of the calling repo.
+# TODO: add lint/typecheck steps and a node-version matrix once UI deps are
+# pinned (they are TODO-pin-version stubs today).
+
+name: Reusable UI Build
+
+on:
+  workflow_call:
+    inputs:
+      node-version:
+        description: Node version to use
+        type: string
+        default: "22"
+      working-directory:
+        description: UI directory to build (relative to the caller's repo root)
+        type: string
+        default: "."
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+      - run: npm ci || npm install
+      - run: npm run build

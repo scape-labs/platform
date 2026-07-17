@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Shared chart values live in values.yaml.
+#
+# The Helm chart declarations are intentionally kept in the environment
+# overlays. Argo can render operations and staging concurrently from the same
+# cached checkout; if both overlays inherit a shared base-level helmCharts entry,
+# Kustomize races while writing base/charts and one render fails.
+
+resources:
+  - infisical-credentials.yaml
+  - cluster-secret-store.yaml

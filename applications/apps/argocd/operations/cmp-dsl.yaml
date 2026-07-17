@@ -1,0 +1,176 @@
+# Config Management Plugin definition for the DSL render pipeline used by
+# PR preview Applications (project-002, phase-2, task-2).
+#
+# The plugin name + version pair (`dsl-preview` + `v0.7`) is the contract with
+# the Phase 3 per-service ApplicationSet, which references it as
+# `plugin.name: dsl-preview-v0.7`. Do not bump either field without updating
+# the ApplicationSet template.
+#
+# The `discover.find.command` gates the plugin on `ARGOCD_ENV_ENV=preview`
+# AND the presence of `.meta/service.yaml`, so non-preview Applications and
+# repos without the DSL service spec are no-ops for this sidecar.
+#
+# The generate pipeline:
+#   1. dsl render with --allow-tag-images (no digest pinning)
+#   2. derive the preview image tag from the service workflow when available
+#      (scape-labs service images publish <version>-<shortsha>-<platform>)
+#   3. strip invalid `valueFrom: {}` stubs emitted by the v0.7 renderer
+#      (Kubernetes rejects env entries that set both `value` and `valueFrom`)
+#   4. kustomize edit set namesuffix for per-PR namespace isolation
+#   5. kustomize edit set image to pin the container image
+#   6. kustomize build, then remove Vault ExternalSecrets while Vault is disabled
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cmp-dsl-preview
+  namespace: argocd
+data:
+  plugin.yaml: |
+    apiVersion: argoproj.io/v1alpha1
+    kind: ConfigManagementPlugin
+    metadata:
+      name: dsl-preview
+    spec:
+      version: v0.7
+      generate:
+        command: [sh, -c]
+        args:
+          - |
+            set -euo pipefail
+            short_sha="$(printf '%s' "$ARGOCD_ENV_IMAGE_TAG" | cut -c1-7)"
+            image_platform="${ARGOCD_ENV_IMAGE_PLATFORM:-linux/amd64}"
+            image_platform_tag="$(printf '%s' "$image_platform" | tr '/' '-')"
+            service_name="$(
+              awk -F: '/^name:/ { print $2; exit }' .meta/service.yaml 2>/dev/null \
+                | tr -d '"' \
+                | tr -d "'" \
+                | xargs || true
+            )"
+            service_version="$(
+              awk -F: '/^[[:space:]]*service_version:/ { print $2; exit }' .github/workflows/*.yaml 2>/dev/null \
+                | tr -d '"' \
+                | tr -d "'" \
+                | xargs || true
+            )"
+            if [ -n "$service_version" ]; then
+              image_tag="${service_version}-${short_sha}-${image_platform_tag}"
+            else
+              image_tag="pr-${ARGOCD_ENV_PR_NUMBER}-${ARGOCD_ENV_IMAGE_TAG}"
+            fi
+
+            dsl render --env "$ARGOCD_ENV_ENV" \
+              --allow-tag-images \
+              .meta/service.yaml --out-dir /tmp/out
+            cd /tmp/out/"$ARGOCD_ENV_ENV"
+            # DSL v0.7 can emit empty valueFrom stubs (`valueFrom: {}`) next
+            # to literal env values when base/overlay secret keys overlap.
+            # Remove only empty-object stubs; keep real secretKeyRef blocks.
+            find . -type f \( -name '*.yaml' -o -name '*.yml' \) \
+              -exec sed -i '/^[[:space:]]*valueFrom:[[:space:]]*{[[:space:]]*}$/d' {} \;
+            kustomize edit set namesuffix -- "-pr-$ARGOCD_ENV_PR_NUMBER"
+            kustomize edit set image "*=*:${image_tag}"
+            if [ "$service_name" = "bulksms" ]; then
+              cat > preview-local-secrets.yaml <<'EOF'
+            apiVersion: v1
+            kind: Secret
+            metadata:
+              name: postgres
+            type: Opaque
+            stringData:
+              host: postgres.sendai-staging.svc
+              port: "5432"
+              database: bulksms
+              username: root
+              password: root
+            ---
+            apiVersion: v1
+            kind: Secret
+            metadata:
+              name: redis
+            type: Opaque
+            stringData:
+              host: valkey.sendai-staging.svc
+              port: "6379"
+            EOF
+              cat > preview-local-env-patch.yaml <<EOF
+            apiVersion: apps/v1
+            kind: Deployment
+            metadata:
+              name: $service_name
+            spec:
+              template:
+                spec:
+                  containers:
+                    - name: $service_name
+                      env:
+                        - name: DATABASE_HOST
+                          value: postgres.sendai-staging.svc
+                          valueFrom: null
+                        - name: DATABASE_PORT
+                          value: "5432"
+                          valueFrom: null
+                        - name: DATABASE_NAME
+                          value: bulksms
+                          valueFrom: null
+                        - name: DATABASE_USER
+                          value: root
+                          valueFrom: null
+                        - name: DATABASE_PASSWORD
+                          value: root
+                          valueFrom: null
+                        - name: REDIS_HOST
+                          value: valkey.sendai-staging.svc
+                          valueFrom: null
+                        - name: REDIS_PORT
+                          value: "6379"
+                          valueFrom: null
+                        - name: RABBITMQ_HOST
+                          value: rabbitmq.sendai-staging.svc
+                          valueFrom: null
+                        - name: RABBITMQ_PORT
+                          value: "5672"
+                          valueFrom: null
+                        - name: RABBITMQ_VHOST
+                          value: bulksms
+                          valueFrom: null
+                        - name: RABBITMQ_USER
+                          value: guest
+                          valueFrom: null
+                        - name: RABBITMQ_PASSWORD
+                          value: guest
+                          valueFrom: null
+            EOF
+              kustomize edit add resource preview-local-secrets.yaml
+              kustomize edit add patch --path preview-local-env-patch.yaml
+            fi
+            kustomize build . > /tmp/rendered.yaml
+            # Vault is disabled in the current staging/preview setup. Keep the
+            # workload renderable by removing Vault-backed ExternalSecrets from
+            # the final preview manifest stream.
+            awk '
+              function flush() {
+                if (doc != "" && keep) {
+                  if (!first) print "---"
+                  printf "%s", doc
+                  if (substr(doc, length(doc), 1) != "\n") print ""
+                  first = 0
+                }
+                doc = ""
+                keep = 1
+              }
+              BEGIN { keep = 1; first = 1 }
+              /^---[[:space:]]*$/ { flush(); next }
+              {
+                doc = doc $0 "\n"
+                if ($0 ~ /^[[:space:]]*kind:[[:space:]]*ExternalSecret[[:space:]]*$/) keep = 0
+              }
+              END { flush() }
+            ' /tmp/rendered.yaml
+      discover:
+        find:
+          command: [sh, -c]
+          args:
+            - |
+              if [ "$ARGOCD_ENV_ENV" = preview ] && [ -f .meta/service.yaml ]; then
+                echo ".meta/service.yaml"
+              fi

@@ -1,0 +1,65 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nofunds
+spec:
+  replicas: 1  # Increased for leader election testing
+  revisionHistoryLimit: 1
+  selector:
+    matchLabels:
+      app: nofunds
+  template:
+    metadata:
+      labels:
+        app: nofunds
+    spec:
+      containers:
+      - name: nofunds
+        image: ghcr.io/scape-labs/nofunds:09042026-0.0.26c
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 7500
+        env:
+        # Spring Boot database configuration (referencing sendai pattern)
+        - name: SPRING_DATASOURCE_URL
+          value: "jdbc:postgresql://10.100.2.10:5432/nofunds?currentSchema=public"
+        - name: SPRING_DATASOURCE_USERNAME
+          value: "nofunds"
+        - name: SPRING_DATASOURCE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: nofunds-credentials
+              key: POSTGRES_DATABASE_PASSWORD
+        - name: SPRING_DATASOURCE_DRIVER_CLASS_NAME
+          value: "org.postgresql.Driver"
+        - name: SPRING_JPA_HIBERNATE_DDL_AUTO
+          value: "update"
+        - name: SPRING_JPA_DATABASE_PLATFORM
+          value: "org.hibernate.dialect.PostgreSQLDialect"
+        - name: SPRING_LIQUIBASE_DEFAULT_SCHEMA
+          value: "public"
+        - name: SPRING_RABBITMQ_HOST
+          value: "10.100.2.10"
+        - name: SPRING_RABBITMQ_PORT
+          value: "5672"
+        - name: SPRING_RABBITMQ_USERNAME
+          value: nofunds
+        - name: SPRING_RABBITMQ_PASSWORD
+          value: nofunds
+        livenessProbe:
+          httpGet:
+            path: /actuator/health
+            port: 7500
+          failureThreshold: 5
+          periodSeconds: 10
+        startupProbe:
+          httpGet:
+            path: /actuator/health
+            port: 7500
+          failureThreshold: 15
+          periodSeconds: 10
+        resources:
+          requests:
+            memory: "300Mi"
+          limits:
+            memory: "800Mi"

@@ -1,0 +1,56 @@
+# applications/appsets/production.yaml
+#
+# Production environment ApplicationSet.
+#
+# Supported overlay layouts:
+#   applications/apps/<app>/production
+#   applications/apps/<domain>/<service>/production
+#   applications/apps/<app>/production/<variant>
+#
+---
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: production-applications
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - git:
+        repoURL: git@github.com:scape-labs/infrastructure.git
+        revision: main
+        files:
+          - path: "applications/apps/*/production/kustomization.yaml"
+          - path: "applications/apps/*/*/production/kustomization.yaml"
+          - path: "applications/apps/*/production/*/kustomization.yaml"
+  template:
+    metadata:
+      name: '{{- $p := splitList "/" .path.path -}}{{- if eq (len $p) 4 -}}{{index $p 2}}-production{{- else if eq (index $p 3) "production" -}}{{index $p 2}}-{{index $p 4}}-production{{- else -}}{{index $p 2}}-{{index $p 3}}-production{{- end -}}'
+      annotations:
+        argocd.argoproj.io/compare-options: ServerSideDiff=false
+      labels:
+        environment: production
+        app: '{{- $p := splitList "/" .path.path -}}{{index $p 2}}'
+    spec:
+      project: production
+      source:
+        repoURL: git@github.com:scape-labs/infrastructure.git
+        targetRevision: main
+        path: '{{.path.path}}'
+      destination:
+        server: https://10.100.1.10:6443
+        namespace: '{{- $p := splitList "/" .path.path -}}{{index $p 2}}'
+      ignoreDifferences:
+        - group: admissionregistration.k8s.io
+          kind: ValidatingWebhookConfiguration
+          jqPathExpressions:
+            - .webhooks[]?.clientConfig.caBundle
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: false
+        syncOptions:
+          - CreateNamespace=true
+          - PrunePropagationPolicy=foreground
+          - PruneLast=true

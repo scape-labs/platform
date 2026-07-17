@@ -1,0 +1,128 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: cdc-apply-connectors
+  namespace: sendai
+  labels:
+    app.kubernetes.io/part-of: sendai-cdc
+spec:
+  schedule: "0 * * * *"
+  suspend: true
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 5
+  jobTemplate:
+    spec:
+      backoffLimit: 3
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: apply-connectors
+              image: alpine:3.20
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  set -eu
+                  apk add --no-cache curl jq
+
+                  for i in $(seq 1 90); do
+                    if curl -fsS "${CONNECT_REST_URL}/connectors" >/dev/null; then
+                      break
+                    fi
+                    if [ "$i" = "90" ]; then
+                      echo "Kafka Connect did not become ready" >&2
+                      exit 1
+                    fi
+                    sleep 5
+                  done
+
+                  TABLES="$(printf '%s' "${TABLE_INCLUDE_LIST}" | tr -d '[:space:]')"
+                  TOPICS="$(printf '%s' "${TABLES}" | sed "s/${LEGACY_MYSQL_DATABASE}\\./${TOPIC_PREFIX}.${LEGACY_MYSQL_DATABASE}./g")"
+
+                  jq -n \
+                    --arg mysqlHost "${LEGACY_MYSQL_HOST}" \
+                    --arg mysqlPort "${LEGACY_MYSQL_PORT}" \
+                    --arg mysqlUser "${LEGACY_MYSQL_USER}" \
+                    --arg mysqlPassword "${LEGACY_MYSQL_PASSWORD}" \
+                    --arg mysqlDatabase "${LEGACY_MYSQL_DATABASE}" \
+                    --arg mysqlServerId "${LEGACY_MYSQL_SERVER_ID}" \
+                    --arg topicPrefix "${TOPIC_PREFIX}" \
+                    --arg tables "${TABLES}" \
+                    --arg bootstrap "${KAFKA_BOOTSTRAP_SERVERS}" \
+                    '{
+                      "connector.class": "io.debezium.connector.mysql.MySqlConnector",
+                      "tasks.max": "1",
+                      "database.hostname": $mysqlHost,
+                      "database.port": $mysqlPort,
+                      "database.user": $mysqlUser,
+                      "database.password": $mysqlPassword,
+                      "database.server.id": $mysqlServerId,
+                      "topic.prefix": $topicPrefix,
+                      "database.include.list": $mysqlDatabase,
+                      "table.include.list": $tables,
+                      "include.schema.changes": "true",
+                      "snapshot.mode": "initial",
+                      "schema.history.internal.kafka.bootstrap.servers": $bootstrap,
+                      "schema.history.internal.kafka.topic": ("schemahistory." + $topicPrefix)
+                    }' > /tmp/mysql-source.json
+
+                  jq -n \
+                    --arg topics "${TOPICS}" \
+                    --arg pgHost "${POSTGRES_HOST}" \
+                    --arg pgPort "${POSTGRES_PORT}" \
+                    --arg pgDatabase "${POSTGRES_DATABASE}" \
+                    --arg pgUser "${POSTGRES_USER}" \
+                    --arg pgPassword "${POSTGRES_PASSWORD}" \
+                    '{
+                      "connector.class": "io.debezium.connector.jdbc.JdbcSinkConnector",
+                      "tasks.max": "1",
+                      "topics": $topics,
+                      "connection.url": ("jdbc:postgresql://" + $pgHost + ":" + $pgPort + "/" + $pgDatabase + "?currentSchema=raw_legacy"),
+                      "connection.username": $pgUser,
+                      "connection.password": $pgPassword,
+                      "insert.mode": "upsert",
+                      "delete.enabled": "true",
+                      "primary.key.mode": "record_key",
+                      "schema.evolution": "basic",
+                      "quote.identifiers": "true",
+                      "collection.name.format": "raw_legacy.${source.table}",
+                      "collection.table.format": "raw_legacy.${table}",
+                      "hibernate.c3p0.idle_test_period": "300"
+                    }' > /tmp/postgres-sink.json
+
+                  curl -fsS \
+                    -X PUT \
+                    -H "Content-Type: application/json" \
+                    --data @/tmp/mysql-source.json \
+                    "${CONNECT_REST_URL}/connectors/bulksms-legacy-mysql-source/config"
+
+                  curl -fsS \
+                    -X PUT \
+                    -H "Content-Type: application/json" \
+                    --data @/tmp/postgres-sink.json \
+                    "${CONNECT_REST_URL}/connectors/bulksms-legacy-postgres-raw-sink/config"
+
+                  curl -fsS "${CONNECT_REST_URL}/connectors/bulksms-legacy-mysql-source/status"
+                  echo
+                  curl -fsS "${CONNECT_REST_URL}/connectors/bulksms-legacy-postgres-raw-sink/status"
+                  echo
+              envFrom:
+                - configMapRef:
+                    name: bulksms-cdc-config
+              env:
+                - name: LEGACY_MYSQL_USER
+                  valueFrom:
+                    secretKeyRef:
+                      name: bulksms-cdc-secrets
+                      key: LEGACY_MYSQL_USER
+                - name: LEGACY_MYSQL_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: bulksms-cdc-secrets
+                      key: LEGACY_MYSQL_PASSWORD
+                - name: POSTGRES_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: bulksms-secrets
+                      key: DATABASE_PASSWORD

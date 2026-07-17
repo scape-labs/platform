@@ -1,0 +1,33 @@
+---
+# Netbird groups. Names are referenced by setup_keys.yml and policies.yml —
+# the playbook resolves names to IDs at apply time. The "All" group is
+# managed by Netbird itself; do not declare it here.
+#
+# Source of truth for the design: docs/netbird.md
+netbird_groups:
+  # Environment groups — one per cluster
+  - name: cluster-operations
+    state: present
+  - name: cluster-staging
+    state: present
+  - name: cluster-test
+    state: present
+  - name: cluster-production
+    state: present
+  - name: infra-proxmox
+    state: present
+
+  # Routing-peer groups. Policies target the resource groups below; these
+  # groups identify which peers may advertise the routed resources.
+  - name: router-homelab
+    state: present
+  - name: router-production-k8s
+    state: present
+
+  # Role overlay — peers carrying CI runner egress traffic
+  - name: role-ci-egress
+    state: present
+
+  # Humans
+  - name: admins
+    state: present

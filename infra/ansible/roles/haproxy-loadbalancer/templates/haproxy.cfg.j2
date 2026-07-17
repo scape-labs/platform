@@ -1,0 +1,54 @@
+# Managed by Ansible — do not edit.
+
+global
+    log {{ haproxy_log_address }} {{ haproxy_log_facility }}
+    maxconn {{ haproxy_global_maxconn }}
+    user haproxy
+    group haproxy
+    daemon
+
+defaults
+    log     global
+    mode    {{ haproxy_default_mode }}
+    option  httplog
+    option  dontlognull
+    timeout connect {{ haproxy_default_timeout_connect }}
+    timeout client  {{ haproxy_default_timeout_client }}
+    timeout server  {{ haproxy_default_timeout_server }}
+
+{% if haproxy_stats_enabled %}
+frontend stats
+    bind {{ haproxy_stats_bind }}
+    mode http
+    stats enable
+    stats uri {{ haproxy_stats_uri }}
+    stats refresh 10s
+    stats auth {{ haproxy_stats_user }}:{{ haproxy_stats_password }}
+
+{% endif %}
+{% for fe in haproxy_frontends %}
+frontend {{ fe.name }}
+    bind {{ fe.bind }}
+    mode {{ fe.mode | default(haproxy_default_mode) }}
+{% if fe.default_backend is defined %}
+    default_backend {{ fe.default_backend }}
+{% endif %}
+
+{% endfor %}
+{% for be in haproxy_backends %}
+backend {{ be.name }}
+    mode {{ be.mode | default(haproxy_default_mode) }}
+    balance {{ be.balance | default('roundrobin') }}
+{% if be.httpchk is defined %}
+    option httpchk {{ be.httpchk.method | default('GET') }} {{ be.httpchk.path }}
+    http-check expect status {{ be.httpchk.expect_status | default(200) }}
+{% endif %}
+{% if be.default_server is defined %}
+    default-server {{ be.default_server }}
+{% endif %}
+{% for srv in be.servers | default([]) %}
+    server {{ srv.name }} {{ srv.address }}:{{ srv.port }}{% if srv.check | default(true) %} check{% endif %}{% if srv.check_port is defined %} port {{ srv.check_port }}{% endif %}
+
+{% endfor %}
+
+{% endfor %}

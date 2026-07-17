@@ -1,0 +1,53 @@
+name: 'bulksms'
+on:
+  push:
+    paths:
+      - terraform/**
+    branches:
+    - main
+  pull_request:
+    paths:
+      - terraform/**
+defaults:
+  run:
+    shell: bash
+    working-directory: terraform/bulksms
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+      - name: authenticate to gcp
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GOOGLE_CREDENTIALS }}
+      - name: setup terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ~1.5
+      - name: terraform fmt
+        id: fmt
+        run: terraform fmt -check
+        continue-on-error: true
+      - name: terraform init
+        id: init
+        run: terraform init -input=false
+      - name: terraform validate
+        id: validate
+        run: terraform validate -no-color
+      - name: terraform plan
+        id: plan
+        run: terraform plan -no-color -input=false
+        env:
+          TF_VAR_netbird_setup_key: ${{ secrets.NETBIRD_PRODUCTION_SETUP_KEY }}
+      - name: terraform apply
+        id: apply
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: terraform apply -auto-approve -input=false
+        env:
+          TF_VAR_netbird_setup_key: ${{ secrets.NETBIRD_PRODUCTION_SETUP_KEY }}
+      - name: terraform output
+        id: output
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: terraform output -no-color

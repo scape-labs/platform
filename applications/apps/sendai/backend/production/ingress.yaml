@@ -1,0 +1,17 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: backend-production
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: api.sendai.co.zw
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name:  bulksms
+                port:
+                  number: 5389

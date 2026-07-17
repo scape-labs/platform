@@ -1,0 +1,43 @@
+---
+collections:
+  - name: ansible.posix
+    version: ">=1.5.0"
+
+  - name: community.general
+    version: ">=8.0.0"
+
+  - name: community.proxmox
+    version: ">=1.0.0"
+
+  # Parser shim only. vitabaks.autobase ships a `consul` sub-role we never
+  # invoke, but Ansible loads its tasks at parse time and fails on the
+  # `ansible.windows.win_find` reference unless the collection is present.
+  # No Windows hosts in our inventory; this never executes anything.
+  - name: ansible.windows
+    version: ">=2.0.0"
+
+  # Patroni + etcd + keepalived + HAProxy stack for Postgres HA.
+  # Published Galaxy name is vitabaks.autobase though the source repo is
+  # github.com/vitabaks/postgresql_cluster — the project was rebranded
+  # "Autobase". Used at sub-role granularity:
+  #   - vitabaks.autobase.etcd        — DCS for Patroni
+  #   - vitabaks.autobase.patroni     — PostgreSQL HA
+  #   - vitabaks.autobase.keepalived  — VRRP / VIP for the LBs
+  #   - vitabaks.autobase.haproxy     — (optional) HAProxy with Patroni-aware backends
+  #   - vitabaks.autobase.confd       — (optional) dynamic backend updates from Patroni REST
+  - name: vitabaks.autobase
+    version: 2.7.2
+
+  # Upstream k3s cluster bootstrap
+  - name: k3s.orchestration
+    source: https://github.com/k3s-io/k3s-ansible.git
+    type: git
+    version: 1.2.0
+
+  # Netbird control-plane (groups, policies, setup keys, posture checks)
+  # via REST API. Not on Galaxy — pinned to a main-branch SHA. Bump by
+  # replacing the version with the new commit hash after reviewing changes.
+  - name: community.ansible_netbird
+    source: https://github.com/netbirdio/ansible-netbird.git
+    type: git
+    version: 17b52ec57ecde89e0689b39c5014a02c705eb239

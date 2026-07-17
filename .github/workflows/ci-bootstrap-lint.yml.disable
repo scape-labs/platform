@@ -1,0 +1,61 @@
+name: bootstrap-lint
+on:
+  pull_request:
+    paths:
+      - infra/ansible/**
+      - infra/servers/**
+      - infra/clusters/**
+      - .github/workflows/ci-bootstrap-lint.yml
+      - .github/workflows/ci-bootstrap.yml
+  push:
+    paths:
+      - infra/ansible/**
+      - infra/servers/**
+      - infra/clusters/**
+      - .github/workflows/ci-bootstrap-lint.yml
+
+jobs:
+  syntax-check:
+    name: "syntax-check / ${{ matrix.target.kind }} / ${{ matrix.target.name }}"
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - { kind: server,  name: mtn-zambia }
+          - { kind: server,  name: econet-lesotho }
+          - { kind: cluster, name: test }
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+
+      - name: install ansible-core
+        run: |
+          python3 -m pip install --quiet --user 'ansible-core>=2.15,<2.17'
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: install required ansible collections
+        working-directory: infra
+        run: |
+          ansible-galaxy collection install -r ansible/requirements.yml
+
+      - name: ansible-playbook --syntax-check
+        working-directory: infra
+        run: |
+          DIR="${{ matrix.target.kind }}s/${{ matrix.target.name }}"
+          ansible-playbook --syntax-check \
+            "$DIR/playbook.yaml" \
+            -i "$DIR/hosts.yml"
+
+      - name: ansible-inventory --list
+        working-directory: infra
+        run: |
+          DIR="${{ matrix.target.kind }}s/${{ matrix.target.name }}"
+          ansible-inventory --list -i "$DIR/hosts.yml" >/dev/null
+
+      - name: roles lint (ansible-lint, non-blocking)
+        working-directory: infra
+        continue-on-error: true
+        run: |
+          python3 -m pip install --quiet --user ansible-lint
+          ansible-lint --profile=min ansible/roles/*/

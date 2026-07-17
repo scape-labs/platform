@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: conduktor-console-data
+  labels:
+    app: conduktor-console
+    app.kubernetes.io/name: conduktor-console
+    app.kubernetes.io/part-of: sendai-cdc
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi

@@ -1,0 +1,30 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../base/
+
+# The base values request the `standard-rwx` storage class (EFS/NFS-style
+# ReadWriteMany — used in production). The staging k3s cluster only ships
+# `local-path` (RWO). Patch the StatefulSet's volumeClaimTemplates so the
+# data + audit volumes bind locally. This is appropriate for staging
+# because vault HA replicas are forced to 1 here (raft single-node).
+patches:
+  - target:
+      kind: StatefulSet
+      name: vault
+    patch: |-
+      - op: replace
+        path: /spec/volumeClaimTemplates/0/spec/storageClassName
+        value: local-path
+      - op: replace
+        path: /spec/volumeClaimTemplates/0/spec/accessModes
+        value:
+          - ReadWriteOnce
+      - op: replace
+        path: /spec/volumeClaimTemplates/1/spec/storageClassName
+        value: local-path
+      - op: replace
+        path: /spec/volumeClaimTemplates/1/spec/accessModes
+        value:
+          - ReadWriteOnce

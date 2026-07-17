@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bulksms-cdc-config
+  namespace: sendai
+data:
+  KAFKA_BOOTSTRAP_SERVERS: kafka.sendai.svc:9092
+  CONNECT_REST_URL: http://kafka-connect.sendai.svc:8083
+  TOPIC_PREFIX: bulksms-staging-legacy
+  LEGACY_MYSQL_HOST: mysql.sendai-legacy.svc
+  LEGACY_MYSQL_PORT: "3306"
+  LEGACY_MYSQL_DATABASE: bulksms
+  LEGACY_MYSQL_SERVER_ID: "5401"
+  TABLE_INCLUDE_LIST: >-
+    bulksms.accounts,bulksms.users,bulksms.balances,bulksms.clients,
+    bulksms.payments,bulksms.sms,bulksms.sms_batches,bulksms.sender_ids,
+    bulksms.tariffs,bulksms.transactions,bulksms.refunds,bulksms.sms_logs,
+    bulksms.password_resets,bulksms.verifications
+  POSTGRES_HOST: postgres.sendai.svc
+  POSTGRES_PORT: "5432"
+  POSTGRES_DATABASE: bulksms
+  POSTGRES_USER: root

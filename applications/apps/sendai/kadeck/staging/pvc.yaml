@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: kadeck-data
+  labels:
+    app: kadeck
+    app.kubernetes.io/name: kadeck
+    app.kubernetes.io/part-of: sendai-cdc
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi

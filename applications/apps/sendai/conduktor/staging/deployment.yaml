@@ -1,0 +1,119 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: conduktor-console
+  labels:
+    app: conduktor-console
+    app.kubernetes.io/name: conduktor-console
+    app.kubernetes.io/part-of: sendai-cdc
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: conduktor-console
+  template:
+    metadata:
+      labels:
+        app: conduktor-console
+        app.kubernetes.io/name: conduktor-console
+        app.kubernetes.io/part-of: sendai-cdc
+    spec:
+      initContainers:
+        - name: create-db
+          image: postgres:13-alpine
+          command:
+            - /bin/sh
+            - -ec
+          args:
+            - |
+              until pg_isready -h "$POSTGRES_HOST" -p "$POSTGRES_PORT" -U "$POSTGRES_USER" -d "$POSTGRES_DATABASE"; do
+                sleep 2
+              done
+
+              exists="$(psql -h "$POSTGRES_HOST" -p "$POSTGRES_PORT" -U "$POSTGRES_USER" -d "$POSTGRES_DATABASE" -tAc "SELECT 1 FROM pg_database WHERE datname = '$CONDUKTOR_DATABASE'")"
+              if [ "$exists" != "1" ]; then
+                psql -h "$POSTGRES_HOST" -p "$POSTGRES_PORT" -U "$POSTGRES_USER" -d "$POSTGRES_DATABASE" -v ON_ERROR_STOP=1 -c "CREATE DATABASE \"$CONDUKTOR_DATABASE\""
+              fi
+          env:
+            - name: POSTGRES_HOST
+              value: postgres.sendai.svc
+            - name: POSTGRES_PORT
+              value: "5432"
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: conduktor-console
+                  key: POSTGRES_USER
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: conduktor-console
+                  key: POSTGRES_PASSWORD
+            - name: POSTGRES_DATABASE
+              valueFrom:
+                secretKeyRef:
+                  name: conduktor-console
+                  key: POSTGRES_DATABASE
+            - name: CONDUKTOR_DATABASE
+              valueFrom:
+                secretKeyRef:
+                  name: conduktor-console
+                  key: CONDUKTOR_DATABASE
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 256Mi
+      containers:
+        - name: conduktor-console
+          image: conduktor/conduktor-console:1.36.2
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: CDK_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: conduktor-console
+                  key: CDK_DATABASE_URL
+            - name: CDK_CLUSTERS_0_ID
+              value: bulksms-cdc-staging
+            - name: CDK_CLUSTERS_0_NAME
+              value: Sendai CDC Staging
+            - name: CDK_CLUSTERS_0_COLOR
+              value: "#0013E7"
+            - name: CDK_CLUSTERS_0_BOOTSTRAPSERVERS
+              value: PLAINTEXT://kafka.sendai.svc:9092
+            - name: CONSOLE_JAVA_OPTS
+              value: -Xms256m -Xmx768m
+          readinessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 8
+          livenessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 90
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 5
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "1"
+              memory: 2Gi
+          volumeMounts:
+            - name: data
+              mountPath: /var/conduktor
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: conduktor-console-data

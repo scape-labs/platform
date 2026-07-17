@@ -1,0 +1,7 @@
+---
+# Account-wide Netbird settings. Empty = leave Netbird defaults / current
+# console state untouched. Add fields here only when you want this repo to
+# enforce them.
+#
+# Reference: https://docs.netbird.io/api/resources/accounts
+netbird_settings: {}
