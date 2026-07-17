@@ -1,0 +1,9 @@
+---
+- name: Bootstrap Econet Lesotho app nodes
+  hosts: app_nodes
+  become: true
+
+  roles:
+    - os-baseline
+    - os-tuning
+    - setup-podman

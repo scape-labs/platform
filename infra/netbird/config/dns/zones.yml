@@ -1,0 +1,4 @@
+---
+# Netbird DNS zones. Empty — no custom internal zones declared.
+# Reference: https://docs.netbird.io/api/resources/dns
+netbird_dns_zones: []

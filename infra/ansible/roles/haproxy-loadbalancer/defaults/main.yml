@@ -1,0 +1,24 @@
+---
+haproxy_package: haproxy
+
+haproxy_global_maxconn: 4096
+haproxy_log_address: /dev/log
+haproxy_log_facility: local0
+
+haproxy_default_mode: http
+haproxy_default_timeout_connect: 5s
+haproxy_default_timeout_client: 50s
+haproxy_default_timeout_server: 50s
+
+haproxy_stats_enabled: true
+haproxy_stats_bind: "*:9000"
+haproxy_stats_uri: /stats
+haproxy_stats_user: admin
+haproxy_stats_password: "{{ lookup('env', 'HAPROXY_STATS_PASSWORD') }}"
+
+# Override in inventory. Each frontend: { name, bind, mode?, default_backend? }
+haproxy_frontends: []
+
+# Override in inventory. Each backend:
+#   { name, mode?, balance?, servers: [{ name, address, port, check? }] }
+haproxy_backends: []

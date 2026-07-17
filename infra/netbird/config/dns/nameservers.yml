@@ -1,0 +1,4 @@
+---
+# Netbird DNS nameserver groups. Empty — we use Netbird's default DNS.
+# Reference: https://docs.netbird.io/api/resources/dns
+netbird_nameservers: []

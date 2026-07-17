@@ -1,0 +1,17 @@
+type: ansible
+# This component talks to the Netbird control-plane API — no SSH, no
+# inventory, no VPN. Each gate disables the corresponding setup step in
+# scape-labs/ci-actions/.github/workflows/ci-workflow-infra-configuration-ansible.yaml.
+ssh:
+  enabled: false
+inventory:
+  enabled: false
+# Forwards the workflow's `apply` input as -e apply=<bool>. Caller
+# computes apply=true on push to main, false on pull_request.
+apply:
+  from_event: true
+# Pass an absolute config dir. `playbook_dir` in our wrapper would
+# resolve to the upstream collection's path because of import_playbook;
+# CI substitutes {{ workspace }} -> $GITHUB_WORKSPACE.
+extra_vars:
+  config_dir: "{{ workspace }}/infra/netbird/config"

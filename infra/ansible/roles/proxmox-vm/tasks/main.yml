@@ -1,0 +1,130 @@
+---
+# proxmox-vm — ensure VMs exist on Proxmox with correct cloud-init config.
+#
+# Strategy:
+#   1. Check if VM exists by name
+#   2. Clone from template if it doesn't exist
+#   3. Apply cloud-init config via Proxmox REST API
+#   4. Start VM
+#   5. Verify VM is up via QEMU agent (IP check)
+#
+# All Proxmox API calls delegate to localhost.
+# This role does NOT SSH into VMs — it only manages them via the Proxmox API.
+
+- name: Validate Proxmox API credentials
+  ansible.builtin.assert:
+    that:
+      - proxmox_api_token_id | default('') | length > 0
+      - proxmox_api_token_secret | default('') | length > 0
+    fail_msg: PROXMOX_API_TOKEN_ID and PROXMOX_API_TOKEN_SECRET must be set
+    quiet: true
+
+- name: Build Proxmox auth header
+  ansible.builtin.set_fact:
+    _proxmox_auth: "PVEAPIToken={{ proxmox_api_user }}!{{ proxmox_api_token_id }}={{ proxmox_api_token_secret }}"
+
+- name: Check if VM exists by name
+  ansible.builtin.uri:
+    url: "https://{{ proxmox_api_host }}:8006/api2/json/nodes/{{ proxmox_node }}/qemu"
+    method: GET
+    headers:
+      Authorization: "{{ _proxmox_auth }}"
+    validate_certs: false
+  delegate_to: localhost
+  register: _vm_list
+  changed_when: false
+
+- name: Set VM existence fact
+  ansible.builtin.set_fact:
+    _vm_exists: "{{ _vm_list.json.data | selectattr('name', 'equalto', proxmox_vm_name | default(inventory_hostname)) | list | length > 0 }}"
+    _existing_vmid: "{{ (_vm_list.json.data | selectattr('name', 'equalto', proxmox_vm_name | default(inventory_hostname)) | list | first).vmid | default(omit) }}"
+
+- name: Clone VM from template
+  when: not _vm_exists
+  community.proxmox.proxmox_kvm:
+    api_host: "{{ proxmox_api_host }}"
+    api_user: "{{ proxmox_api_user }}"
+    api_token_id: "{{ proxmox_api_token_id }}"
+    api_token_secret: "{{ proxmox_api_token_secret }}"
+    node: "{{ proxmox_node }}"
+    clone: "{{ proxmox_template_name }}"
+    name: "{{ proxmox_vm_name | default(inventory_hostname) }}"
+    state: present
+    validate_certs: false
+  delegate_to: localhost
+  register: _vm_create
+
+- name: Re-fetch VM list after clone
+  when: not _vm_exists
+  ansible.builtin.uri:
+    url: "https://{{ proxmox_api_host }}:8006/api2/json/nodes/{{ proxmox_node }}/qemu"
+    method: GET
+    headers:
+      Authorization: "{{ _proxmox_auth }}"
+    validate_certs: false
+  delegate_to: localhost
+  register: _vm_list_after_clone
+
+- name: Set VM ID after clone
+  when: not _vm_exists
+  ansible.builtin.set_fact:
+    _existing_vmid: "{{ (_vm_list_after_clone.json.data | selectattr('name', 'equalto', proxmox_vm_name | default(inventory_hostname)) | list | first).vmid }}"
+
+- name: Debug VM info
+  ansible.builtin.debug:
+    msg: "VM {{ proxmox_vm_name | default(inventory_hostname) }} (vmid={{ _existing_vmid | default('unknown') }}) exists={{ _vm_exists }}"
+
+- name: Apply cloud-init and resource config
+  ansible.builtin.uri:
+    url: "https://{{ proxmox_api_host }}:8006/api2/json/nodes/{{ proxmox_node }}/qemu/{{ _existing_vmid }}/config"
+    method: POST
+    headers:
+      Authorization: "{{ _proxmox_auth }}"
+    body_format: form-urlencoded
+    body:
+      cores: "{{ proxmox_cores }}"
+      memory: "{{ proxmox_memory }}"
+      ipconfig0: "ip={{ ansible_host }}/{{ proxmox_subnet_prefix }},gw={{ proxmox_gateway }}"
+      nameserver: "{{ proxmox_nameserver }}"
+      ciuser: ubuntu
+      ciupgrade: "1"
+    validate_certs: false
+  delegate_to: localhost
+
+- name: Set SSH key on VM
+  when: proxmox_ssh_public_key | default('') | length > 0
+  ansible.builtin.uri:
+    url: "https://{{ proxmox_api_host }}:8006/api2/json/nodes/{{ proxmox_node }}/qemu/{{ _existing_vmid }}/config"
+    method: POST
+    headers:
+      Authorization: "{{ _proxmox_auth }}"
+    body_format: form-urlencoded
+    body:
+      sshkeys: "{{ proxmox_ssh_public_key | urlencode }}"
+    validate_certs: false
+  delegate_to: localhost
+
+- name: Start VM
+  community.proxmox.proxmox_kvm:
+    api_host: "{{ proxmox_api_host }}"
+    api_user: "{{ proxmox_api_user }}"
+    api_token_id: "{{ proxmox_api_token_id }}"
+    api_token_secret: "{{ proxmox_api_token_secret }}"
+    node: "{{ proxmox_node }}"
+    name: "{{ proxmox_vm_name | default(inventory_hostname) }}"
+    state: started
+    validate_certs: false
+  delegate_to: localhost
+
+- name: Wait for VM to get IP (via QEMU agent)
+  ansible.builtin.uri:
+    url: "https://{{ proxmox_api_host }}:8006/api2/json/nodes/{{ proxmox_node }}/qemu/{{ _existing_vmid }}/agent/network-get-interfaces"
+    method: GET
+    headers:
+      Authorization: "{{ _proxmox_auth }}"
+    validate_certs: false
+  delegate_to: localhost
+  register: _agent_result
+  until: _agent_result.status == 200
+  retries: 30
+  delay: 10

@@ -1,0 +1,44 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: cluster-operations
+  namespace: argocd
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: vault-backend
+    kind: ClusterSecretStore
+  target:
+    name: cluster-operations
+    creationPolicy: Owner
+    template:
+      engineVersion: v2
+      metadata:
+        labels:
+          argocd.argoproj.io/secret-type: cluster
+      type: Opaque
+      data:
+        name: "operations"
+        server: "https://10.0.12.10:6443"
+        config: |
+          {
+            "tlsClientConfig": {
+              "insecure": false,
+              "caData": "{{ .ca }}",
+              "certData": "{{ .cert }}",
+              "keyData": "{{ .key }}"
+            }
+          }
+  data:
+    - secretKey: ca
+      remoteRef:
+        key: secret/data/clusters/operations
+        property: ca
+    - secretKey: cert
+      remoteRef:
+        key: secret/data/clusters/operations
+        property: cert
+    - secretKey: key
+      remoteRef:
+        key: secret/data/clusters/operations
+        property: key

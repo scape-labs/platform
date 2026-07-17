@@ -1,0 +1,9 @@
+type: ansible
+vpn:
+  provider: netbird
+  ping-host: 10.0.126.95
+ansible:
+  user: ubuntu
+proxmox_node: proxmox
+template_id: "9000"
+

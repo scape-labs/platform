@@ -1,0 +1,52 @@
+---
+# Netbird setup keys — used by Ansible playbooks (clusters/*) and other
+# automation to enroll new peers into the right groups.
+#
+# Names below match docs/netbird.md. CI selects the matching key per component;
+# production router pods use their own ephemeral setup key.
+#
+# Note: the `key` value is only returned at creation time. After applying,
+# fetch each key from the Netbird console and store it as the corresponding
+# GitHub Actions repo secret.
+netbird_setup_keys:
+  - name: operations
+    key_type: reusable
+    auto_groups: [cluster-operations, role-ci-egress]
+    ephemeral: false
+    usage_limit: 0
+    state: present
+
+  - name: staging
+    key_type: reusable
+    auto_groups: [cluster-staging]
+    ephemeral: false
+    usage_limit: 0
+    state: present
+
+  - name: test
+    key_type: reusable
+    auto_groups: [cluster-test]
+    ephemeral: false
+    usage_limit: 0
+    state: present
+
+  - name: production
+    key_type: reusable
+    auto_groups: [cluster-production]
+    ephemeral: false
+    usage_limit: 0
+    state: present
+
+  - name: production-k8s-router
+    key_type: reusable
+    auto_groups: [cluster-production, router-production-k8s]
+    ephemeral: true
+    usage_limit: 0
+    state: present
+
+  - name: infra-proxmox
+    key_type: reusable
+    auto_groups: [infra-proxmox, router-homelab]
+    ephemeral: false
+    usage_limit: 0
+    state: present

@@ -1,0 +1,14 @@
+- name: provision vm on proxmox
+  hosts: runners
+  serial: 1
+  gather_facts: false
+  roles:
+    - proxmox-vm
+
+- name: configure os baseline
+  hosts: runners
+  gather_facts: true
+  become: true
+  roles:
+    - os-baseline
+    - os-tuning

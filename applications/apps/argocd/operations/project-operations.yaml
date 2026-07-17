@@ -1,0 +1,16 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: operations
+  namespace: argocd
+spec:
+  description: Operations environment - cluster tools and infrastructure
+  sourceRepos:
+    - git@github.com:scape-labs/*
+    - https://github.com/scape-labs/*
+  destinations:
+    - server: "https://kubernetes.default.svc"
+      namespace: "*"
+  clusterResourceWhitelist:
+    - group: "*"
+      kind: "*"

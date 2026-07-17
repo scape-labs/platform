@@ -1,0 +1,37 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - namespace-legacy.yaml
+  - mysql-legacy.yaml
+  - configmap-cdc.yaml
+  - secret-cdc.yaml
+  - kafka.yaml
+  - kafka-connect.yaml
+  - job-create-raw-schema.yaml
+  - cronjob-apply-connectors.yaml
+  - cronjob-apply-public-schema.yaml
+  - cronjob-reconcile.yaml
+
+configMapGenerator:
+  - name: cdc-migration-sql
+    files:
+      - sql/00_create_raw_schema.sql
+      - sql/10_accounts.sql
+      - sql/20_users.sql
+      - sql/30_balances.sql
+      - sql/40_sender_ids.sql
+      - sql/45_tariffs.sql
+      - sql/50_payments.sql
+      - sql/55_transactions.sql
+      - sql/60_sms_batches.sql
+      - sql/70_sms.sql
+      - sql/75_sms_logs.sql
+      - sql/76_refunds.sql
+      - sql/80_api_tokens.sql
+      - sql/85_password_resets.sql
+      - sql/86_verifications.sql
+      - sql/90_opening_ledger.sql
+      - sql/99_reconcile.sql
+    options:
+      disableNameSuffixHash: true

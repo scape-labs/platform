@@ -1,0 +1,123 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: mysql-legacy-credentials
+  namespace: sendai-legacy
+  labels:
+    app: mysql
+    app.kubernetes.io/part-of: sendai-cdc
+type: Opaque
+data:
+  MYSQL_ROOT_PASSWORD: ZEV5eCFQZndkNiVpYkw=
+  MYSQL_DATABASE: YnVsa3Ntcw==
+  MYSQL_USER: c2VuZGFp
+  MYSQL_PASSWORD: ZEV5eCFQZndkNiVpYkw=
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mysql-legacy-config
+  namespace: sendai-legacy
+  labels:
+    app: mysql
+    app.kubernetes.io/part-of: sendai-cdc
+data:
+  custom.cnf: |
+    [mysqld]
+    server-id=5401
+    log-bin=mysql-bin
+    binlog_format=ROW
+    binlog_row_image=FULL
+    expire_logs_days=7
+    character-set-server=utf8mb4
+    collation-server=utf8mb4_unicode_ci
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mysql
+  namespace: sendai-legacy
+  labels:
+    app: mysql
+    app.kubernetes.io/part-of: sendai-cdc
+spec:
+  selector:
+    app: mysql
+  ports:
+    - name: mysql
+      port: 3306
+      targetPort: 3306
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mysql
+  namespace: sendai-legacy
+  labels:
+    app: mysql
+    app.kubernetes.io/part-of: sendai-cdc
+spec:
+  serviceName: mysql
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mysql
+  template:
+    metadata:
+      labels:
+        app: mysql
+        app.kubernetes.io/part-of: sendai-cdc
+    spec:
+      containers:
+        - name: mysql
+          image: mysql:5.7
+          ports:
+            - name: mysql
+              containerPort: 3306
+          envFrom:
+            - secretRef:
+                name: mysql-legacy-credentials
+          readinessProbe:
+            exec:
+              command:
+                - /bin/sh
+                - -ec
+                - mysqladmin ping -h 127.0.0.1 -uroot -p"${MYSQL_ROOT_PASSWORD}"
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 12
+          livenessProbe:
+            exec:
+              command:
+                - /bin/sh
+                - -ec
+                - mysqladmin ping -h 127.0.0.1 -uroot -p"${MYSQL_ROOT_PASSWORD}"
+            initialDelaySeconds: 90
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 5
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "1"
+              memory: 2Gi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/mysql/conf.d
+            - name: data
+              mountPath: /var/lib/mysql
+      volumes:
+        - name: config
+          configMap:
+            name: mysql-legacy-config
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 20Gi

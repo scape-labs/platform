@@ -1,0 +1,13 @@
+# Preview environment marker for the sendai backend service.
+#
+# The presence of this file opts the service into the reusable preview
+# ApplicationSet (applications/appsets/preview.yaml). The PullRequest
+# generator polls the GitHub repository declared below for open PRs
+# labelled `preview`.
+#
+# Path role:    apps/sendai/backend/staging/preview.yaml
+#   sendai      = product domain
+#   backend     = role in the sendai product (the SMS dispatch backend,
+#                 implemented by github.com/scape-labs/bulksms)
+# repository:   GitHub repo with the service source and DSL spec.
+repository: bulksms

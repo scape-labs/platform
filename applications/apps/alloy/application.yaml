@@ -1,0 +1,26 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: alloy
+  namespace: argocd
+spec:
+  destination:
+    namespace: alloy
+    server: https://kubernetes.default.svc
+  project: default
+  sources:
+    - repoURL: 'https://grafana.github.io/helm-charts'
+      chart: k8s-monitoring
+      targetRevision: 2.0.9
+      helm:
+        valueFiles:
+          - $values/kubernetes/alloy/base/values.yaml
+    - repoURL: git@github.com:scape-labs/infrastructure.git
+      targetRevision: main
+      path: kubernetes/alloy/base
+      ref: values
+  syncPolicy:
+    automated: {}
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

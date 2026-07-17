@@ -1,0 +1,21 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: staging
+  namespace: argocd
+spec:
+  description: Staging environment - relaxed policies for testing
+  sourceRepos:
+    - git@github.com:scape-labs/*
+    - https://github.com/scape-labs/*
+  destinations:
+    # Local destination kept while existing staging-suffixed apps still
+    # deploy onto the operations cluster. Remove once appsets/staging.yaml
+    # is switched to the remote cluster and no apps land here anymore.
+    - server: "https://kubernetes.default.svc"
+      namespace: "*"
+    - server: "https://10.0.13.10:6443"
+      namespace: "*"
+  clusterResourceWhitelist:
+    - group: "*"
+      kind: "*"

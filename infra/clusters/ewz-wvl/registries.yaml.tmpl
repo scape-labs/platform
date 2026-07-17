@@ -1,0 +1,12 @@
+# Source-of-truth shape for /etc/rancher/k3s/registries.yaml on ewz-wvl
+# k3s nodes. Provisioned by the k3s-registries Ansible role from this
+# repo's playbook — the role substitutes the placeholders below from
+# the GHCR_USERNAME / GHCR_TOKEN environment variables exported by CI.
+#
+# Don't apply this file directly. It exists so the rendered shape is
+# reviewable in Git without leaking credentials.
+configs:
+  "ghcr.io":
+    auth:
+      username: "<github-user-or-app-slug>"
+      password: "<ghcr-pat-or-installation-token>"

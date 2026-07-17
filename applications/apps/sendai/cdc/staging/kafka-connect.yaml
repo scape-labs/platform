@@ -1,0 +1,94 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: kafka-connect
+  namespace: sendai
+  labels:
+    app: kafka-connect
+    app.kubernetes.io/part-of: sendai-cdc
+spec:
+  selector:
+    app: kafka-connect
+  ports:
+    - name: http
+      port: 8083
+      targetPort: 8083
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kafka-connect
+  namespace: sendai
+  labels:
+    app: kafka-connect
+    app.kubernetes.io/part-of: sendai-cdc
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: kafka-connect
+  template:
+    metadata:
+      annotations:
+        cdc.scape-labs.com/broker: kafka
+      labels:
+        app: kafka-connect
+        app.kubernetes.io/part-of: sendai-cdc
+    spec:
+      containers:
+        - name: kafka-connect
+          image: quay.io/debezium/connect:3.5
+          ports:
+            - name: http
+              containerPort: 8083
+          env:
+            - name: BOOTSTRAP_SERVERS
+              valueFrom:
+                configMapKeyRef:
+                  name: bulksms-cdc-config
+                  key: KAFKA_BOOTSTRAP_SERVERS
+            - name: GROUP_ID
+              value: bulksms-cdc-staging
+            - name: CONFIG_STORAGE_TOPIC
+              value: connect.bulksms-cdc.configs
+            - name: OFFSET_STORAGE_TOPIC
+              value: connect.bulksms-cdc.offsets
+            - name: STATUS_STORAGE_TOPIC
+              value: connect.bulksms-cdc.status
+            - name: KEY_CONVERTER
+              value: org.apache.kafka.connect.json.JsonConverter
+            - name: VALUE_CONVERTER
+              value: org.apache.kafka.connect.json.JsonConverter
+            - name: KEY_CONVERTER_SCHEMAS_ENABLE
+              value: "true"
+            - name: VALUE_CONVERTER_SCHEMAS_ENABLE
+              value: "true"
+            - name: CONNECT_REST_ADVERTISED_HOST_NAME
+              value: kafka-connect.sendai.svc
+            - name: KAFKA_HEAP_OPTS
+              value: -Xms256m -Xmx1536m
+          readinessProbe:
+            httpGet:
+              path: /connectors
+              port: 8083
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 8
+          livenessProbe:
+            httpGet:
+              path: /connectors
+              port: 8083
+            initialDelaySeconds: 90
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 5
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            limits:
+              cpu: "1"
+              memory: 3Gi

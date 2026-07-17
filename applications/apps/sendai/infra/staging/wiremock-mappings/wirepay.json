@@ -1,0 +1,74 @@
+{
+  "mappings": [
+    {
+      "name": "WirePay Payment - Success (90%)",
+      "priority": 5,
+      "request": {
+        "method": "POST",
+        "url": "/api/v1/payments/mobile-money",
+        "headers": {
+          "Content-Type": {
+            "equalTo": "application/json"
+          }
+        }
+      },
+      "response": {
+        "status": 202,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"status\":\"success\",\"message\":\"payment initiated\",\"data\":{\"id\":\"{{randomValue length=36 type='UUID'}}\",\"amount\":{{jsonPath request.body '$.amount'}},\"reference\":\"{{jsonPath request.body '$.reference'}}\",\"method\":\"mobile_money\",\"provider\":\"{{jsonPath request.body '$.provider'}}\",\"status\":\"processing\",\"provider_reference\":\"\",\"destination_account_number\":\"{{jsonPath request.body '$.phone_number'}}\",\"destination_account_type\":\"mobile\",\"currency\":\"USD\"}}",
+        "transformers": [
+          "response-template"
+        ],
+        "delayDistribution": {
+          "type": "lognormal",
+          "median": 500,
+          "sigma": 0.4
+        }
+      }
+    },
+    {
+      "name": "WirePay Payment - Slow response (5%)",
+      "priority": 4,
+      "scenarioName": "wirepay-chaos",
+      "requiredScenarioState": "slow",
+      "request": {
+        "method": "POST",
+        "url": "/api/v1/payments/mobile-money"
+      },
+      "response": {
+        "status": 202,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "body": "{\"status\":\"success\",\"message\":\"payment initiated\",\"data\":{\"id\":\"{{randomValue length=36 type='UUID'}}\",\"amount\":100,\"reference\":\"PAY-SLOW\",\"method\":\"mobile_money\",\"provider\":\"ecocash\",\"status\":\"processing\",\"provider_reference\":\"\",\"destination_account_number\":\"263770000000\",\"destination_account_type\":\"mobile\",\"currency\":\"USD\"}}",
+        "transformers": [
+          "response-template"
+        ],
+        "fixedDelayMilliseconds": 5000
+      }
+    },
+    {
+      "name": "WirePay Payment - Gateway Error (5%)",
+      "priority": 4,
+      "scenarioName": "wirepay-chaos",
+      "requiredScenarioState": "error",
+      "request": {
+        "method": "POST",
+        "url": "/api/v1/payments/mobile-money"
+      },
+      "response": {
+        "status": 502,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "jsonBody": {
+          "status": "error",
+          "message": "Payment gateway temporarily unavailable"
+        },
+        "fixedDelayMilliseconds": 200
+      }
+    }
+  ]
+}

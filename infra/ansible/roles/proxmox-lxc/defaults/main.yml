@@ -1,0 +1,33 @@
+---
+# Proxmox API connection
+proxmox_api_host: "10.0.126.95"
+proxmox_api_user: "root@pam"
+proxmox_api_token_id: "{{ lookup('env', 'PROXMOX_API_TOKEN_ID') }}"
+proxmox_api_token_secret: "{{ lookup('env', 'PROXMOX_API_TOKEN_SECRET') }}"
+proxmox_node: "proxmox"
+
+# LXC OS template — looked up by `package` name in the Proxmox appliance
+# index (aplinfo) so we don't hardcode a patch version that drifts. The
+# concrete filename is resolved at runtime; auto-downloaded if not cached.
+proxmox_lxc_template_storage: local
+proxmox_lxc_template_package: debian-12-standard
+proxmox_lxc_template_download_retries: 60
+proxmox_lxc_template_download_delay: 10
+
+# SSH key injected into the container's root user
+proxmox_ssh_public_key: "{{ lookup('env', 'BOOTSTRAP_SSH_PUBLIC_KEY') }}"
+
+# Network defaults
+proxmox_gateway: "10.0.0.1"
+proxmox_nameserver: "8.8.8.8"
+proxmox_subnet_prefix: "16"
+proxmox_bridge: "vmbr0"
+
+# Default LXC resources (override per-host in inventory)
+proxmox_lxc_cores: 1
+proxmox_lxc_memory: 512
+proxmox_lxc_swap: 0
+proxmox_lxc_disk_size: 4
+proxmox_lxc_storage: "local-lvm"
+proxmox_lxc_unprivileged: true
+proxmox_lxc_onboot: true

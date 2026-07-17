@@ -1,0 +1,54 @@
+# applications/appsets/staging.yaml
+#
+# Staging environment ApplicationSet.
+#
+# Supported overlay layouts:
+#   applications/apps/<app>/staging
+#   applications/apps/<domain>/<service>/staging
+#   applications/apps/<app>/staging/<variant>
+#
+---
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: staging-applications
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - git:
+        repoURL: git@github.com:scape-labs/infrastructure.git
+        revision: main
+        files:
+          - path: "applications/apps/*/staging/kustomization.yaml"
+          - path: "applications/apps/*/*/staging/kustomization.yaml"
+          - path: "applications/apps/*/staging/*/kustomization.yaml"
+  template:
+    metadata:
+      name: '{{- $p := splitList "/" .path.path -}}{{- if eq (len $p) 4 -}}{{index $p 2}}-staging{{- else if eq (index $p 3) "staging" -}}{{index $p 2}}-{{index $p 4}}-staging{{- else -}}{{index $p 2}}-{{index $p 3}}-staging{{- end -}}'
+      annotations:
+        argocd.argoproj.io/compare-options: ServerSideDiff=false
+      labels:
+        environment: staging
+        app: '{{- $p := splitList "/" .path.path -}}{{index $p 2}}'
+    spec:
+      project: staging
+      source:
+        repoURL: git@github.com:scape-labs/infrastructure.git
+        targetRevision: main
+        path: '{{.path.path}}'
+      destination:
+        server: https://10.0.13.10:6443
+        namespace: '{{- $p := splitList "/" .path.path -}}{{index $p 2}}'
+      ignoreDifferences:
+        - group: admissionregistration.k8s.io
+          kind: ValidatingWebhookConfiguration
+          jqPathExpressions:
+            - .webhooks[]?.clientConfig.caBundle
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true

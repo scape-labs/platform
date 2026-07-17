@@ -1,0 +1,33 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: rollout-canary
+spec:
+  replicas: 2
+  revisionHistoryLimit: 2
+  selector:
+    matchLabels:
+      app: rollout-canary
+  template:
+    metadata:
+      labels:
+        app: rollout-canary
+    spec:
+      containers:
+        - name: rollouts-demo
+          image: nginx:1.27-alpine
+          ports:
+            - containerPort: 80
+  strategy:
+    canary:
+      canaryService: rollout-canary-canary
+      stableService: rollout-canary-stable
+      steps:
+        - setWeight: 20
+        - pause: {}
+        - setWeight: 40
+        - pause: {duration: 40s}
+        - setWeight: 60
+        - pause: {duration: 20s}
+        - setWeight: 80
+        - pause: {duration: 20s}

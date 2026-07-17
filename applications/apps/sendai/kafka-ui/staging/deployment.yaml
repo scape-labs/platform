@@ -1,0 +1,65 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kafka-ui
+  labels:
+    app: kafka-ui
+    app.kubernetes.io/name: kafka-ui
+    app.kubernetes.io/part-of: sendai-cdc
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kafka-ui
+  template:
+    metadata:
+      labels:
+        app: kafka-ui
+        app.kubernetes.io/name: kafka-ui
+        app.kubernetes.io/part-of: sendai-cdc
+    spec:
+      containers:
+        - name: kafka-ui
+          image: kafbat/kafka-ui:v1.5.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: DYNAMIC_CONFIG_ENABLED
+              value: "false"
+            - name: KAFKA_CLUSTERS_0_NAME
+              value: sendai-cdc-staging
+            - name: KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS
+              value: kafka.sendai.svc:9092
+            - name: KAFKA_CLUSTERS_0_KAFKACONNECT_0_NAME
+              value: sendai-cdc-connect
+            - name: KAFKA_CLUSTERS_0_KAFKACONNECT_0_ADDRESS
+              value: http://kafka-connect.sendai.svc:8083
+            - name: KAFKA_CLUSTERS_0_METRICS_TYPE
+              value: JMX
+            - name: KAFKA_CLUSTERS_0_METRICS_PORT
+              value: "9999"
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 12
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 60
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 768Mi

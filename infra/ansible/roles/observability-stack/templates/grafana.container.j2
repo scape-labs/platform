@@ -1,0 +1,23 @@
+[Unit]
+Description=Grafana
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image={{ observability_grafana_image }}
+ContainerName=grafana
+Network=host
+Volume={{ observability_grafana_data_dir }}:/var/lib/grafana:Z
+Volume={{ observability_grafana_provisioning_dir }}:/etc/grafana/provisioning:ro,Z
+Environment=GF_SECURITY_ADMIN_PASSWORD={{ observability_grafana_admin_password }}
+Environment=GF_SERVER_HTTP_PORT={{ observability_grafana_port }}
+Environment=GF_AUTH_ANONYMOUS_ENABLED=false
+Environment=GF_LOG_MODE=console
+Environment=GF_LOG_LEVEL=info
+
+[Service]
+Restart=always
+TimeoutStartSec=120
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,5 @@
+---
+# Netbird posture checks. Empty for now — see docs/netbird.md "Posture
+# checks (recommended)" for what to add later (linux-only on cluster-* and
+# infra-proxmox, minimum netbird agent version, geo-fencing for admins).
+netbird_posture_checks: []

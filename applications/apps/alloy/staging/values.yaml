@@ -1,0 +1,175 @@
+# Staging cluster Alloy values.
+#
+# Ships logs, metrics, and PrometheusRule CRD sync to the self-hosted
+# observability stack (obs-01 @ 10.0.12.20). No Grafana Cloud destinations.
+# Production and operations clusters continue to use the base configuration
+# unchanged.
+
+cluster:
+  name: staging
+
+destinations:
+  - name: obs-vm-logs
+    type: loki
+    url: http://10.0.12.20:3100/loki/api/v1/push
+
+  - name: obs-vm-metrics
+    type: prometheus
+    url: http://10.0.12.20:9009/api/v1/push
+    # Native chart support for PrometheusRule CRD → Mimir ruler sync.
+    # Watches PrometheusRule objects in the cluster and pushes them to
+    # the Mimir ruler API (chart appends `/prometheus/config/v1/rules`
+    # to the address). This is what bridges DSL-emitted alert rules
+    # into Mimir.
+    rules:
+      enabled: true
+      address: http://10.0.12.20:9009
+
+clusterMetrics:
+  enabled: true
+
+# Enables scraping of ServiceMonitor / PodMonitor / Probe objects.
+# Also a precondition for the rules sync above — the PrometheusRule CRD
+# must be registered on the cluster. If the prometheus-operator CRDs are
+# not yet present on staging, install them as a separate step before the
+# `rules.enabled: true` setting above will do anything useful.
+prometheusOperatorObjects:
+  enabled: true
+
+podLogs:
+  enabled: true
+
+# Sub-chart collectors. Each k8s-monitoring feature is hosted by a specific
+# collector and the chart's validation refuses to render unless the matching
+# sub-chart is explicitly enabled:
+#   clusterMetrics + prometheusOperatorObjects -> alloy-metrics (DaemonSet)
+#   destinations[].rules (PrometheusRule sync)  -> alloy-singleton (Deployment)
+#   podLogs                                     -> alloy-logs (DaemonSet)
+#   applicationObservability                    -> alloy-receiver (DaemonSet)
+# nameOverride avoids the fullname collision the upstream chart hits when
+# multiple sub-charts are enabled simultaneously.
+alloy-metrics:
+  enabled: true
+  nameOverride: "metrics"
+  fullnameOverride: ""
+
+alloy-singleton:
+  enabled: true
+  nameOverride: "singleton"
+  fullnameOverride: ""
+
+alloy-logs:
+  enabled: true
+  nameOverride: "logs"
+  fullnameOverride: ""
+
+# Alloy instance dedicated to receiving push-based telemetry from in-cluster
+# kit-based applications (bulksms, etc.). The chart's `applicationObservability`
+# feature auto-wires OTLP receivers, but it requires a traces destination which
+# the staging cluster does not run. Instead we use the alloy-receiver sub-chart
+# with a manual extraConfig pipeline that:
+#   1. Accepts OTLP gRPC on :4317 from kit apps (OTEL_COLLECTOR_ENDPOINT)
+#   2. Converts OTLP metrics → Prometheus format
+#   3. Remote-writes to the self-hosted VictoriaMetrics at obs-01:9009
+# kit apps resolve the receiver via `alloy-receiver.alloy.svc:4317`.
+# Traces received from kit are intentionally dropped (no traces backend yet).
+alloy-receiver:
+  enabled: true
+  nameOverride: "receiver"
+  fullnameOverride: ""
+  extraConfig: |
+    // Receive OTLP from kit-based apps (bulksms, etc.) and:
+    //   - metrics → Prometheus exporter → VictoriaMetrics (obs-vm-metrics)
+    //   - traces  → OTLP exporter → Tempo at tempo.alloy.svc:4317
+    //
+    // obs-01 currently runs Loki (3100) and Mimir (9009) but no Tempo, so
+    // traces have no backend yet. alloy v1.6.1 does not ship
+    // otelcol.exporter.logging or .debug as GA components, so we forward
+    // to the Tempo deployment and query spans via Grafana (data source
+    // at tempo.alloy.svc:3200) or curl tempo.alloy.svc:3200/api/traces/<id>.
+    // otelcol_exporter_sent_spans_total on alloy-receiver:12345/metrics.
+    // Replace `kit_traces_sink` with a Tempo destination once available.
+
+    otelcol.receiver.otlp "kit_apps" {
+      grpc {
+        endpoint = "0.0.0.0:4317"
+      }
+
+      http {
+        endpoint = "0.0.0.0:4318"
+      }
+
+      output {
+        metrics = [otelcol.exporter.prometheus.kit_apps.input]
+        traces  = [otelcol.exporter.otlp.kit_traces_sink.input]
+      }
+    }
+
+    otelcol.exporter.prometheus "kit_apps" {
+      add_metric_suffixes = true
+      forward_to = [prometheus.remote_write.kit_apps.receiver]
+    }
+
+    // Forward traces to a localhost black-hole OTLP endpoint. The
+    // otelcol_exporter_sent_spans_total counter on alloy-receiver:12345
+    // tells us how many spans flowed through; until obs-01 gets Tempo
+    // there's no real sink.
+    otelcol.exporter.otlp "kit_traces_sink" {
+      client {
+        endpoint = "tempo.alloy.svc:4317"
+        tls {
+          insecure = true
+        }
+      }
+    }
+
+    prometheus.remote_write "kit_apps" {
+      endpoint {
+        url = "http://10.0.12.20:9009/api/v1/push"
+        tls_config {
+          insecure_skip_verify = false
+        }
+        send_native_histograms = false
+
+        queue_config {
+          capacity = 10000
+          min_shards = 1
+          max_shards = 50
+          max_samples_per_send = 2000
+          batch_send_deadline = "5s"
+          min_backoff = "30ms"
+          max_backoff = "5s"
+          retry_on_http_429 = true
+          sample_age_limit = "0s"
+        }
+
+        write_relabel_config {
+          source_labels = ["cluster"]
+          regex = ""
+          replacement = "staging"
+          target_label = "cluster"
+        }
+        write_relabel_config {
+          source_labels = ["k8s.cluster.name"]
+          regex = ""
+          replacement = "staging"
+          target_label = "cluster"
+        }
+      }
+
+      wal {
+        truncate_frequency = "2h"
+        min_keepalive_time = "5m"
+        max_keepalive_time = "8h"
+      }
+    }
+  alloy:
+    extraPorts:
+      - name: otlp-grpc
+        port: 4317
+        targetPort: 4317
+        protocol: TCP
+      - name: otlp-http
+        port: 4318
+        targetPort: 4318
+        protocol: TCP

@@ -1,0 +1,10 @@
+---
+- name: bootstrap mtn zambia application nodes
+  hosts: application_servers
+  become: true
+
+  roles:
+    - os-baseline
+    - os-tuning
+    - scape-deploy-user
+    - podman-quadlet

@@ -1,0 +1,68 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wirepay
+spec:
+  template:
+    spec:
+      containers:
+        - env:
+            - name: AWS_REQUEST_CHECKSUM_CALCULATION
+              value: when_required
+            - name: DATABASE_HOST
+              value: db
+            - name: DATABASE_NAME
+              value: wirepay
+            - name: DATABASE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: password
+                  name: db-credentials
+            - name: DATABASE_PORT
+              value: "5432"
+            - name: DATABASE_SSL_MODE
+              value: disable
+            - name: DATABASE_USER
+              valueFrom:
+                secretKeyRef:
+                  key: username
+                  name: db-credentials
+            - name: RABBITMQ_EXCHANGE
+              value: wirepay
+            - name: RABBITMQ_HOST
+              value: rabbitmq
+            - name: RABBITMQ_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: password
+                  name: rabbitmq-credentials
+            - name: RABBITMQ_PORT
+              value: "5672"
+            - name: RABBITMQ_USER
+              valueFrom:
+                secretKeyRef:
+                  key: username
+                  name: rabbitmq-credentials
+            - name: RABBITMQ_VHOST
+              value: wirepay
+            - name: STORAGE_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: accessKey
+                  name: garage-credentials
+            - name: STORAGE_BACKEND
+              value: s3
+            - name: STORAGE_BUCKET
+              value: wirepay-kyc
+            - name: STORAGE_ENDPOINT
+              value: http://garage:3900
+            - name: STORAGE_REGION
+              value: garage
+            - name: STORAGE_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: secretKey
+                  name: garage-credentials
+            - name: STORAGE_USE_SSL
+              value: "false"
+          name: wirepay

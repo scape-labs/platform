@@ -1,0 +1,20 @@
+[Unit]
+Description=Mimir (monolithic) — metrics, ruler, alertmanager
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image={{ observability_mimir_image }}
+ContainerName=mimir
+Network=host
+Volume={{ observability_mimir_config_dir }}/mimir.yaml:/etc/mimir/mimir.yaml:ro,Z
+Volume={{ observability_mimir_config_dir }}/alertmanager-fallback.yaml:/etc/mimir/alertmanager-fallback.yaml:ro,Z
+Volume={{ observability_mimir_data_dir }}:/var/lib/mimir:Z
+Exec=-config.file=/etc/mimir/mimir.yaml
+
+[Service]
+Restart=always
+TimeoutStartSec=120
+
+[Install]
+WantedBy=multi-user.target

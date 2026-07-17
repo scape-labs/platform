@@ -1,0 +1,86 @@
+---
+# Play 1: Provision VMs on Proxmox (API calls, no SSH needed).
+- name: Provision VMs on Proxmox
+  hosts: k3s_cluster
+  serial: 1
+  gather_facts: false
+  roles:
+    - proxmox-vm
+
+# Play 2: OS baseline (SSH required)
+- name: Configure OS baseline
+  hosts: k3s_cluster
+  gather_facts: true
+  become: true
+  roles:
+    - os-baseline
+    - scape-deploy-user
+
+# Play 2.5: Join Netbird mesh on every node so the cluster can reach VPN-only
+# destinations (e.g. the production cluster at 10.100.0.0/16). ArgoCD on this
+# cluster registers production via mTLS and needs the API endpoint reachable.
+- name: Join Netbird mesh
+  hosts: k3s_cluster
+  gather_facts: false
+  become: true
+  vars:
+    netbird_setup_key: "{{ lookup('env', 'NETBIRD_SETUP_KEY') }}"
+  roles:
+    - netbird-peer
+
+# Play 3: K3s cluster prep (all nodes)
+- name: K3s cluster prep
+  hosts: k3s_cluster
+  gather_facts: true
+  become: true
+  roles:
+    - role: k3s.orchestration.prereq
+
+# Play 4: K3s server
+- name: Setup K3s server
+  hosts: server
+  gather_facts: false
+  become: true
+  roles:
+    - role: k3s.orchestration.k3s_server
+
+# Play 5: K3s agent
+- name: Setup K3s agent
+  hosts: agent
+  gather_facts: false
+  become: true
+  roles:
+    - role: k3s.orchestration.k3s_agent
+
+# Play 6: Argo CD bootstrap (runs from the Ansible controller after K3s is ready)
+- name: Bootstrap Argo CD
+  hosts: server
+  gather_facts: false
+  become: true
+  run_once: true
+  vars:
+    operations_kubeconfig_path: "{{ lookup('env', 'RUNNER_TEMP') | default('/tmp', true) }}/operations-k3s.yaml"
+  tasks:
+    - name: Read K3s kubeconfig from the first server
+      ansible.builtin.slurp:
+        src: /etc/rancher/k3s/k3s.yaml
+      register: operations_kubeconfig_raw
+      no_log: true
+
+    - name: Write operations kubeconfig on the Ansible controller
+      ansible.builtin.copy:
+        content: "{{ operations_kubeconfig_raw.content | b64decode | regex_replace('https://127\\.0\\.0\\.1:6443', 'https://' ~ api_endpoint ~ ':' ~ (api_port | string)) }}"
+        dest: "{{ operations_kubeconfig_path }}"
+        mode: "0600"
+      delegate_to: localhost
+      become: false
+      no_log: true
+
+    - name: Bootstrap Argo CD from repository GitOps manifests
+      ansible.builtin.command:
+        cmd: "{{ playbook_dir }}/bootstrap-argocd.sh --yes"
+      delegate_to: localhost
+      become: false
+      environment:
+        KUBECONFIG: "{{ operations_kubeconfig_path }}"
+      changed_when: true

@@ -1,0 +1,65 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kadeck
+  labels:
+    app: kadeck
+    app.kubernetes.io/name: kadeck
+    app.kubernetes.io/part-of: sendai-cdc
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kadeck
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: kadeck
+        app.kubernetes.io/name: kadeck
+        app.kubernetes.io/part-of: sendai-cdc
+    spec:
+      containers:
+        - name: kadeck
+          image: xeotek/kadeck7:7.0.4
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: xeotek_kadeck_port
+              value: "8080"
+            - name: xeotek_kadeck_free
+              valueFrom:
+                secretKeyRef:
+                  name: kadeck
+                  key: xeotek_kadeck_free
+          readinessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 12
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 90
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi
+            limits:
+              cpu: "1"
+              memory: 1536Mi
+          volumeMounts:
+            - name: data
+              mountPath: /home/.kadeck
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: kadeck-data

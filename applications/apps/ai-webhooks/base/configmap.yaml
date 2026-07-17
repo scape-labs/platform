@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: oauth-credentials
+data:
+  oauth_creds.json: |
+    {
+      "access_token": "bo3TTNfHDoh8mkrR7D9MA8nawmsV3q7QFMXfX5cBSKl64FzfKQQnxnIroV8UQLNRnsdvCMB705KJk-_TBYfj_A",
+      "refresh_token": "Vl76fvlU5tQz0UjoK_UQ_cS0yhlNy7yMlnnPsVzcQRBJ9BHzWAiJgBmoDThkNpGcNQSCZPS9YFJGSmgV2Y5o-A",
+      "token_type": "Bearer",
+      "resource_url": "portal.qwen.ai",
+      "expiry_date": 1763956602710
+    }

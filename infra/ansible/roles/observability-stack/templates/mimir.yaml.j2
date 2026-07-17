@@ -1,0 +1,66 @@
+# Mimir monolithic mode for POC — single binary, filesystem storage.
+# All components run in one process; switch to S3 backend by changing
+# `common.storage` and the per-component `*_storage` blocks.
+target: all,alertmanager
+multitenancy_enabled: false
+
+server:
+  http_listen_port: {{ observability_mimir_port }}
+  grpc_listen_port: 9095
+  log_level: info
+
+common:
+  storage:
+    backend: filesystem
+    filesystem:
+      dir: /var/lib/mimir/data
+
+blocks_storage:
+  storage_prefix: blocks
+  filesystem:
+    dir: /var/lib/mimir/blocks
+
+ruler_storage:
+  storage_prefix: ruler
+  filesystem:
+    dir: /var/lib/mimir/ruler
+
+alertmanager_storage:
+  storage_prefix: alertmanager
+  filesystem:
+    dir: /var/lib/mimir/alertmanager
+
+ingester:
+  ring:
+    replication_factor: 1
+    instance_addr: 127.0.0.1
+    kvstore:
+      store: memberlist
+
+distributor:
+  ring:
+    instance_addr: 127.0.0.1
+
+memberlist:
+  bind_addr:
+    - 127.0.0.1
+
+compactor:
+  data_dir: /var/lib/mimir/compactor
+
+store_gateway:
+  sharding_ring:
+    replication_factor: 1
+
+ruler:
+  rule_path: /var/lib/mimir/ruler-tmp
+  alertmanager_url: http://localhost:{{ observability_mimir_port }}/alertmanager
+
+alertmanager:
+  data_dir: /var/lib/mimir/alertmanager-data
+  external_url: http://{{ observability_external_host }}:{{ observability_mimir_port }}/alertmanager
+  fallback_config_file: /etc/mimir/alertmanager-fallback.yaml
+
+limits:
+  ingestion_rate: 25000
+  ingestion_burst_size: 50000

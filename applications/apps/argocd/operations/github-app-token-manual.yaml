@@ -1,0 +1,20 @@
+# NOTE: inline token scrubbed during infrastructure->platform merge; rotate the old token and deliver via ExternalSecret (see external-secrets app)
+# Manual GitHub App token for the preview ApplicationSet's PullRequest generator.
+#
+# This is a stopgap until Vault is operational and the ESO resource
+# (github-app-secret.eso.yaml) can be re-enabled in the kustomization.
+# Once ESO takes over, delete this file and un-comment the ESO resource.
+#
+# Token requirements:
+#   - Fine-grained PAT or GitHub App installation token
+#   - Repository access: all repos with preview-enabled services
+#   - Permission: Pull requests (Read-only)
+#   - Replace <PLACEHOLDER> below with the actual token value before applying
+apiVersion: v1
+kind: Secret
+metadata:
+  name: github-app-token
+  namespace: argocd
+type: Opaque
+stringData:
+  token: "REDACTED-SEE-EXTERNAL-SECRETS"

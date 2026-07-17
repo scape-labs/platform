@@ -1,0 +1,34 @@
+# Auto-loaded by Grafana on startup from /etc/grafana/provisioning/datasources/.
+# All URLs use localhost because every container runs on Network=host and shares
+# the VM's network namespace.
+apiVersion: 1
+datasources:
+  - name: Mimir
+    type: prometheus
+    uid: mimir
+    access: proxy
+    url: http://localhost:{{ observability_mimir_port }}/prometheus
+    isDefault: true
+    jsonData:
+      timeInterval: 30s
+      httpMethod: POST
+      manageAlerts: true
+      alertmanagerUid: alertmanager
+      prometheusType: Mimir
+
+  - name: Loki
+    type: loki
+    uid: loki
+    access: proxy
+    url: http://localhost:{{ observability_loki_port }}
+    jsonData:
+      maxLines: 5000
+
+  - name: Alertmanager
+    type: alertmanager
+    uid: alertmanager
+    access: proxy
+    url: http://localhost:{{ observability_mimir_port }}/alertmanager
+    jsonData:
+      implementation: mimir
+      handleGrafanaManagedAlerts: false

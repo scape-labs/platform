@@ -1,0 +1,68 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - https://raw.githubusercontent.com/argoproj/argo-cd/v3.0.12/manifests/install.yaml
+  - repositories/scapelabs.yaml
+  - clusters/staging.yaml
+  - clusters/production.yaml
+  - clusters/ewz-wvl.yaml
+  - clusters/ewz-mtr.yaml
+  # - clusters/operations.yaml
+  - ingress.yaml
+  - certificate.yaml
+  - argocd-api-token.yaml
+  - project-production.yaml
+  - project-staging.yaml
+  - project-operations.yaml
+  - project-ewz-wvl.yaml
+  - project-ewz-mtr.yaml
+  # project-002 phase-2: PR preview environments plumbing
+  - project-preview.yaml
+  - cmp-dsl.yaml
+  # TODO: re-enable when Vault is operational AND secret/argocd/github-app is populated.
+  # Until then, the github-app-token Secret must be created manually for the Phase 3
+  # PullRequest generator (see project-002 phase-3 docs).
+  # - github-app-secret.eso.yaml
+  # - cluster-secret-store.yaml
+  # Manual stopgap — delete when ESO is re-enabled above.
+  - github-app-token-manual.yaml
+
+namespace: argocd
+
+patches:
+  - path: argocd-account-patch.yaml
+    target:
+      kind: ConfigMap
+      name: argocd-cm
+  - path: argo-rollouts-health-patch.yaml
+    target:
+      kind: ConfigMap
+      name: argocd-cm
+  - path: crd-health-patch.yaml
+    target:
+      kind: ConfigMap
+      name: argocd-cm
+  - path: argocd-cmd-params-patch.yaml
+    target:
+      kind: ConfigMap
+      name: argocd-cmd-params-cm
+  - path: rollouts-extension-patch.yaml
+    target:
+      kind: Deployment
+      name: argocd-server
+  # project-002 phase-2 task-5: RBAC for the preview-ci CI account
+  - path: argocd-rbac-patch.yaml
+    target:
+      kind: ConfigMap
+      name: argocd-rbac-cm
+  # project-002 phase-2 task-3: DSL CMP sidecar on argocd-repo-server
+  - path: argocd-repo-server-cmp-patch.yaml
+    target:
+      kind: Deployment
+      name: argocd-repo-server
+  # Production cluster API routing is only available from the ops server node.
+  - path: argocd-application-controller-node-patch.yaml
+    target:
+      kind: StatefulSet
+      name: argocd-application-controller

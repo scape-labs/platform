@@ -1,0 +1,75 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: epl-agent
+spec:
+  replicas: 1
+  serviceName: epl-agent
+  updateStrategy:
+    type: RollingUpdate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: epl-agent
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: epl-agent
+    spec:
+      serviceAccountName: epl-agent
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10000
+        runAsGroup: 10000
+        fsGroup: 10000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: agent
+          image: ghcr.io/scape-labs/epl-agent:placeholder
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - secretRef:
+                name: epl-agent-secrets
+          volumeMounts:
+            - name: agent-data
+              mountPath: /opt/data
+            - name: tmp
+              mountPath: /tmp
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            capabilities:
+              drop:
+                - ALL
+          # Hermes does not document an HTTP health endpoint at fixed paths.
+          # exec probe checks the data dir is mounted writable; tighten once
+          # we know which port/path Hermes' gateway exposes (TBD on first run).
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "test -w /opt/data"]
+            initialDelaySeconds: 30
+            periodSeconds: 15
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "test -w /opt/data"]
+            initialDelaySeconds: 120
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            limits:
+              cpu: 2000m
+              memory: 2Gi
+      volumes:
+        - name: tmp
+          emptyDir: {}
+  volumeClaimTemplates:
+    - metadata:
+        name: agent-data
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 5Gi

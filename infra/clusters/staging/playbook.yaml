@@ -1,0 +1,65 @@
+---
+# Play 1: Provision VMs on Proxmox (API calls, no SSH needed).
+- name: Provision VMs on Proxmox
+  hosts: k3s_cluster
+  serial: 1
+  gather_facts: false
+  roles:
+    - proxmox-vm
+
+# Play 2: OS baseline (SSH required)
+- name: Configure OS baseline
+  hosts: k3s_cluster
+  gather_facts: true
+  become: true
+  roles:
+    - os-baseline
+    - scape-deploy-user
+
+# Play 2.5: Join Netbird mesh on every node so the cluster can reach VPN-only
+# destinations.
+- name: Join Netbird mesh
+  hosts: k3s_cluster
+  gather_facts: false
+  become: true
+  vars:
+    netbird_setup_key: "{{ lookup('env', 'NETBIRD_SETUP_KEY') }}"
+  roles:
+    - netbird-peer
+
+# Play 3: K3s cluster prep (all nodes)
+- name: K3s cluster prep
+  hosts: k3s_cluster
+  gather_facts: true
+  become: true
+  roles:
+    - role: k3s.orchestration.prereq
+
+# Play 4: K3s server
+- name: Setup K3s server
+  hosts: server
+  gather_facts: false
+  become: true
+  roles:
+    - role: k3s.orchestration.k3s_server
+
+# Play 5: K3s agent
+- name: Setup K3s agent
+  hosts: agent
+  gather_facts: false
+  become: true
+  roles:
+    - role: k3s.orchestration.k3s_agent
+
+# Play 6: K3s private-registry credentials. Writes
+# /etc/rancher/k3s/registries.yaml on every node and restarts k3s so
+# containerd reloads. With this in place, namespaces don't need a
+# docker-registry Secret + imagePullSecrets to pull ghcr.io/scape-labs/*.
+# Runs last because the handler bounces k3s/k3s-agent — wait until the
+# units exist.
+- name: Configure private-registry credentials for containerd
+  hosts: k3s_cluster
+  gather_facts: false
+  become: true
+  roles:
+    - k3s-registries

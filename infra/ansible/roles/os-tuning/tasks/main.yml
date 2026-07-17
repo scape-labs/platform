@@ -1,0 +1,63 @@
+---
+- name: Apply kernel sysctls for high-volume traffic
+  ansible.posix.sysctl:
+    name: "{{ item.key }}"
+    value: "{{ item.value }}"
+    state: present
+    sysctl_file: /etc/sysctl.d/99-scape-tuning.conf
+    reload: true
+  loop: "{{ os_tuning_sysctl | dict2items }}"
+
+- name: Raise nofile / nproc limits (PAM sessions)
+  ansible.builtin.copy:
+    dest: /etc/security/limits.d/99-scape-tuning.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      *  soft  nofile  {{ os_tuning_nofile_soft }}
+      *  hard  nofile  {{ os_tuning_nofile_hard }}
+      *  soft  nproc   {{ os_tuning_nproc_soft }}
+      *  hard  nproc   {{ os_tuning_nproc_hard }}
+      root  soft  nofile  {{ os_tuning_nofile_soft }}
+      root  hard  nofile  {{ os_tuning_nofile_hard }}
+
+- name: Ensure systemd override directory exists
+  ansible.builtin.file:
+    path: /etc/systemd/system.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Raise DefaultLimitNOFILE / DefaultLimitNPROC for systemd units
+  ansible.builtin.copy:
+    dest: /etc/systemd/system.conf.d/99-scape-tuning.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      [Manager]
+      DefaultLimitNOFILE={{ os_tuning_nofile_hard }}
+      DefaultLimitNPROC={{ os_tuning_nproc_hard }}
+  notify: reload systemd manager
+
+- name: Same override for user slice manager
+  ansible.builtin.file:
+    path: /etc/systemd/user.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: DefaultLimitNOFILE for user units
+  ansible.builtin.copy:
+    dest: /etc/systemd/user.conf.d/99-scape-tuning.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      [Manager]
+      DefaultLimitNOFILE={{ os_tuning_nofile_hard }}
+      DefaultLimitNPROC={{ os_tuning_nproc_hard }}
+  notify: reload systemd manager

@@ -1,0 +1,19 @@
+installCRDs: true
+
+crds:
+  conversion:
+    enabled: true
+
+webhook:
+  create: true
+
+certController:
+  create: true
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 200m
+    memory: 256Mi

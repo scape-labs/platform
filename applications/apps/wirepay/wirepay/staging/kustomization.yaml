@@ -1,0 +1,20 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+  - configmap-garage-config.yaml
+  - job-garage-bootstrap.yaml
+  - role-garage-bootstrap.yaml
+  - rolebinding-garage-bootstrap.yaml
+  - secret-db-credentials.yaml
+  - secret-garage-credentials.yaml
+  - secret-rabbitmq-credentials.yaml
+  - service-db.yaml
+  - service-garage.yaml
+  - service-rabbitmq.yaml
+  - serviceaccount-garage-bootstrap.yaml
+  - statefulset-db.yaml
+  - statefulset-garage.yaml
+  - statefulset-rabbitmq.yaml
+patches:
+  - path: deployment-wirepay.yaml

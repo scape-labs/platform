@@ -1,0 +1,110 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bulksms
+  labels:
+    app: bulksms
+spec:
+  replicas: 1
+  revisionHistoryLimit: 1
+  selector:
+    matchLabels:
+      app: bulksms
+  template:
+    metadata:
+      labels:
+        app: bulksms
+    spec:
+      containers:
+        - name: bulksms
+          # image: ghcr.io/scape-labs/bulksms:0.1.0-156acd6
+          # image: ghcr.io/scape-labs/bulksms:0.1.0-da2eef8
+          # image: ghcr.io/scape-labs/bulksms:pr-0.1.0-3a3c056
+          #image: ghcr.io/scape-labs/bulksms:v2-feature-entity-stores-8
+          image: ghcr.io/scape-labs/bulksms:0.2.0-main-f32d06a
+          imagePullPolicy: Always
+          env:
+            - name: APP_PORT
+              value: '80'
+            - name: APP_BATCHES_DIR
+              value: /app/batches/
+            - name: APP_ENV
+              value: production
+            - name: LOG_FORMAT
+              value: text
+            - name: LOG_HTTP
+              value: "false"
+            - name: LOG_LEVEL
+              value: "info"
+            - name: REDIS_HOST
+              value: valkey
+            - name: DB_HOST
+              value: 10.100.2.10
+            - name: DB_PORT
+              value: '5432'
+            #- name: DB_USER
+              #value: james.dube
+            - name: DB_USER
+              value: sendai
+            - name: DB_NAME
+              value: bulksms
+            - name: RABBITMQ_HOST
+              value: "10.100.2.10"
+            - name: RABBITMQ_PORT
+              value: "5672"
+            - name: RABBITMQ_USER
+              value: sendai
+            - name: ECONET_GATEWAY_URL
+              value: https://mobilemessaging.econet.co.zw/client/api/sendmessage
+            - name: ESOL_GATEWAY_BASE_URL
+              value: https://bmg.esolutions.co.zw
+            - name: ESOL_GATEWAY_ACCOUNT
+              value: ZIPPORAH
+            - name: ESOL_GATEWAY_USERNAME
+              value: ZIPPAPI
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: bulksms-credentials
+                  key: POSTGRES_DATABASE_PASSWORD
+            - name: RABBITMQ_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: bulksms-credentials
+                  key: RABBITMQ_PASSWORD
+            - name: ECONET_GATEWAY_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: bulksms-credentials
+                  key: ECONET_GATEWAY_API_KEY
+            - name: ESOL_GATEWAY_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: bulksms-credentials
+                  key: ESOL_GATEWAY_PASSWORD
+            - name: RESEND_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: bulksms-credentials
+                  key: RESEND_API_KEY
+          ports:
+            - containerPort: 80
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 80
+            failureThreshold: 5
+            periodSeconds: 10
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 80
+            failureThreshold: 15
+            periodSeconds: 10
+          resources:
+            requests:
+              memory: "10Mi"
+              cpu: 0.1
+            limits:
+              memory: "100Mi"
+              cpu: 1

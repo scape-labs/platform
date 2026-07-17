@@ -1,0 +1,44 @@
+# applications/appsets/ewz-wvl.yaml.disabled
+#
+# Disabled POC ApplicationSet. Rename to ewz-wvl.yaml to reactivate.
+#
+---
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: ewz-wvl-applications
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - git:
+        repoURL: git@github.com:scape-labs/infrastructure.git
+        revision: main
+        files:
+          - path: "applications/apps/*/ewz-wvl/kustomization.yaml"
+          - path: "applications/apps/*/*/ewz-wvl/kustomization.yaml"
+          - path: "applications/apps/*/ewz-wvl/*/kustomization.yaml"
+  template:
+    metadata:
+      name: '{{- $p := splitList "/" .path.path -}}{{- if eq (len $p) 4 -}}{{index $p 2}}-ewz-wvl{{- else if eq (index $p 3) "ewz-wvl" -}}{{index $p 2}}-{{index $p 4}}-ewz-wvl{{- else -}}{{index $p 2}}-{{index $p 3}}-ewz-wvl{{- end -}}'
+      annotations:
+        argocd.argoproj.io/compare-options: ServerSideDiff=false
+      labels:
+        environment: ewz-wvl
+        app: '{{- $p := splitList "/" .path.path -}}{{index $p 2}}'
+    spec:
+      project: ewz-wvl
+      source:
+        repoURL: git@github.com:scape-labs/infrastructure.git
+        targetRevision: main
+        path: '{{.path.path}}'
+      destination:
+        server: https://10.0.20.20:6443
+        namespace: '{{- $p := splitList "/" .path.path -}}{{index $p 2}}'
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true

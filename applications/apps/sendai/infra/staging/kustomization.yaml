@@ -1,0 +1,60 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Sendai staging environment infra — shared, hand-maintained.
+#
+# Owns the in-cluster dependencies that sendai services consume in staging:
+# the namespace, postgres, rabbitmq, valkey, WireMock + gateway stubs,
+# Mailpit, OTel collector, and the seed/maintenance Jobs. Today bulksms is
+# the primary consumer; additional sendai services (frontend, recharge,
+# future) deploy alongside and reach these via in-cluster DNS.
+#
+# Per-service workloads (Deployment, Service, ExternalSecret, PDB,
+# ServiceAccount, PrometheusRule) live under their own dirs —
+# e.g. apps/sendai/bulksms/{base,staging}/ — emitted by `dsl render` and
+# committed by CI (see scape-labs/ci-actions).
+#
+# Namespace is set explicitly because the environments ApplicationSet
+# derives namespace from $p[2] (i.e. "sendai") — we want sendai-staging.
+namespace: sendai
+
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - secret.yaml
+  - postgres.yaml
+  - rabbitmq.yaml
+  - valkey.yaml
+  - wiremock.yaml
+  - mailpit.yaml
+  - otel-collector.yaml
+  - jobs/balance-replenisher.yaml
+  - jobs/consistency-checker.yaml
+
+# Script and mapping ConfigMaps are generated from files so they're
+# diff-friendly in PRs. disableNameSuffixHash keeps the CM names exact
+# so the Job manifests (which reference them by bare name) keep working.
+configMapGenerator:
+  - name: wiremock-mappings
+    files:
+      - wiremock-mappings/econet.json
+      - wiremock-mappings/esolutions.json
+      - wiremock-mappings/d7networks.json
+      - wiremock-mappings/wirepay.json
+    options:
+      disableNameSuffixHash: true
+  - name: bootstrap-scripts
+    files:
+      - bootstrap-scripts/bootstrap.sh
+    options:
+      disableNameSuffixHash: true
+  - name: balance-replenisher-scripts
+    files:
+      - scripts/balance-replenisher.sh
+    options:
+      disableNameSuffixHash: true
+  - name: consistency-checker-scripts
+    files:
+      - scripts/consistency-checker.sh
+    options:
+      disableNameSuffixHash: true

@@ -1,0 +1,38 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: e-voucher
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: e-voucher.staging.10.0.13.10.nip.io
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: e-voucher
+                port:
+                  name: http
+          - path: /auth
+            pathType: Prefix
+            backend:
+              service:
+                name: e-voucher
+                port:
+                  name: http
+          - path: /token
+            pathType: Prefix
+            backend:
+              service:
+                name: e-voucher
+                port:
+                  name: http
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: e-voucher-ui
+                port:
+                  name: http

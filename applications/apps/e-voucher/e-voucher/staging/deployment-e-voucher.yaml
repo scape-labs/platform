@@ -1,0 +1,26 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: e-voucher
+spec:
+  template:
+    spec:
+      containers:
+        - env:
+            - name: DATABASE_HOST
+              value: db
+            - name: DATABASE_PASSWORD
+              value: null
+              valueFrom:
+                secretKeyRef:
+                  key: password
+                  name: db-credentials
+            - name: DATABASE_USER
+              value: null
+              valueFrom:
+                secretKeyRef:
+                  key: username
+                  name: db-credentials
+            - name: JWT_SECRET
+              value: staging-only-do-not-use-in-production
+          name: e-voucher

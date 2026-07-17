@@ -1,0 +1,25 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bulksms-ui
+  labels:
+    app: bulksms-ui
+spec:
+  replicas: 1
+  revisionHistoryLimit: 1
+  selector:
+    matchLabels:
+      app: bulksms-ui
+  template:
+    metadata:
+      labels:
+        app: bulksms-ui
+    spec:
+      containers:
+        - name: bulksms-ui
+          image: ghcr.io/scape-labs/bulksms-ui:0.0.1-main-674b33b
+          env:
+            - name: NUXT_PUBLIC_API_BASE_URL
+              value: https://api.sendai.co.zw
+          ports:
+            - containerPort: 3000

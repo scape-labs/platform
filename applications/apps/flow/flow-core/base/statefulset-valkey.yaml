@@ -1,0 +1,49 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: valkey
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: valkey
+  serviceName: valkey
+  template:
+    metadata:
+      labels:
+        app: valkey
+    spec:
+      containers:
+        - command:
+            - /bin/sh
+            - -ec
+            - |
+              exec valkey-server \
+                --port 6379 \
+                --protected-mode no \
+                --dir /data \
+                --appendonly no \
+                --requirepass "$CACHE_PASSWORD" \
+                --masterauth "$CACHE_PASSWORD"
+          env:
+            - name: CACHE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: password
+                  name: valkey-credentials
+          image: valkey/valkey:8
+          name: valkey
+          ports:
+            - containerPort: 6379
+              name: redis
+          readinessProbe:
+            initialDelaySeconds: 2
+            periodSeconds: 2
+            tcpSocket:
+              port: redis
+          volumeMounts:
+            - mountPath: /data
+              name: data
+      volumes:
+        - emptyDir: {}
+          name: data

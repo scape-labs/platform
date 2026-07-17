@@ -1,0 +1,28 @@
+---
+# Proxmox API connection
+proxmox_api_host: "10.0.126.95"
+proxmox_api_user: "root@pam"
+proxmox_api_token_id: "{{ lookup('env', 'PROXMOX_API_TOKEN_ID') }}"
+proxmox_api_token_secret: "{{ lookup('env', 'PROXMOX_API_TOKEN_SECRET') }}"
+proxmox_node: "proxmox"
+
+# VM template to clone from
+# proxmox_kvm's `clone` parameter uses the VM NAME, not VMID
+proxmox_template_name: "ubuntu-cloud-md"
+proxmox_template_id: 9000
+
+# Cloud-init SSH key
+proxmox_ssh_public_key: "{{ lookup('env', 'BOOTSTRAP_SSH_PUBLIC_KEY') }}"
+
+# Network defaults
+proxmox_ssh_wait_delay: 10
+proxmox_ssh_wait_timeout: 300
+proxmox_gateway: "10.0.0.1"
+proxmox_nameserver: "8.8.8.8"
+proxmox_subnet_prefix: "16"
+
+# Default VM resources (overridden per-host in inventory)
+proxmox_cores: 2
+proxmox_memory: 4096
+proxmox_disk_size: "40G"
+proxmox_storage: "local-lvm"

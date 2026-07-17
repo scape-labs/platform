@@ -1,0 +1,112 @@
+# NOTE: grafana-cloud token scrubbed during infrastructure->platform merge;
+# rotate it and deliver via ExternalSecret (alloy/base/secrets.yaml).
+cluster:
+  name: scapelabs-production
+
+destinations:
+  # - name: grafana-cloud-metrics
+  #   type: prometheus
+  #   url: https://prometheus-prod-55-prod-gb-south-1.grafana.net./api/prom/push
+  #   auth:
+  #     type: basic
+  #     username: "2271427"
+  #     password: REDACTED-SEE-EXTERNAL-SECRETS
+  - name: grafana-cloud-logs
+    type: loki
+    url: https://logs-prod-035.grafana.net./loki/api/v1/push
+    auth:
+      type: basic
+      username: "1131391"
+      password: REDACTED-SEE-EXTERNAL-SECRETS
+ 
+  # - name: gc-otlp-endpoint
+  #   type: otlp
+  #   url: https://otlp-gateway-prod-gb-south-1.grafana.net./otlp
+  #   protocol: http
+  #   auth:
+  #     type: basic
+  #     username: "1173592"
+  #     password: REDACTED-SEE-EXTERNAL-SECRETS
+  #   metrics:
+  #     enabled: true
+  #   logs:
+  #     enabled: true
+  #   traces:
+  #     enabled: true
+  
+podLogs:
+  enabled: true
+
+alloy-logs:
+  enabled: true
+  
+# clusterMetrics:
+#   enabled: false
+#   opencost:
+#     enabled: false
+#   kepler:
+#     enabled: false
+
+# annotationAutodiscovery:
+#   enabled: false
+
+# clusterEvents:
+#   enabled: false
+
+# nodeLogs:
+#   enabled: true
+
+# podLogs:
+#   enabled: true
+
+# applicationObservability:
+#   enabled: false
+
+# autoInstrumentation:
+#   enabled: false
+
+# integrations:
+#   alloy:
+#     instances:
+#       - name: alloy
+#         labelSelectors:
+#           app.kubernetes.io/name:
+#             - alloy-metrics
+#             - alloy-singleton
+#             - alloy-logs
+#             - alloy-receiver
+
+# # Critical: Add explicit name overrides for each sub-chart
+# alloy-metrics:
+#   enabled: false
+#   nameOverride: "metrics"
+#   fullnameOverride: ""
+
+# alloy-singleton:
+#   enabled: true
+#   nameOverride: "singleton"
+#   fullnameOverride: ""
+
+# alloy-logs:
+#   enabled: true
+#   nameOverride: "logs"
+#   fullnameOverride: ""
+
+# alloy-receiver:
+#   enabled: false
+#   nameOverride: "receiver"
+#   fullnameOverride: ""
+#   alloy:
+#     extraPorts:
+#       - name: otlp-grpc
+#         port: 4317
+#         targetPort: 4317
+#         protocol: TCP
+#       - name: otlp-http
+#         port: 4318
+#         targetPort: 4318
+#         protocol: TCP
+#       - name: zipkin
+#         port: 9411
+#         targetPort: 9411
+#         protocol: TCP

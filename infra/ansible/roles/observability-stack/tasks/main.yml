@@ -1,0 +1,95 @@
+---
+- name: Ensure config directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "{{ observability_mimir_config_dir }}"
+    - "{{ observability_loki_config_dir }}"
+    - "{{ observability_grafana_provisioning_dir }}/datasources"
+
+- name: Ensure data directories exist with container UIDs
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.uid }}"
+    group: "{{ item.uid }}"
+    mode: "0755"
+  loop:
+    - { path: "{{ observability_grafana_data_dir }}", uid: "{{ observability_grafana_uid }}" }
+    - { path: "{{ observability_mimir_data_dir }}", uid: "{{ observability_mimir_uid }}" }
+    - { path: "{{ observability_loki_data_dir }}", uid: "{{ observability_loki_uid }}" }
+
+- name: Render Mimir config
+  ansible.builtin.template:
+    src: mimir.yaml.j2
+    dest: "{{ observability_mimir_config_dir }}/mimir.yaml"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart mimir
+
+- name: Render Alertmanager fallback config
+  ansible.builtin.template:
+    src: alertmanager-fallback.yaml.j2
+    dest: "{{ observability_mimir_config_dir }}/alertmanager-fallback.yaml"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart mimir
+
+- name: Render Loki config
+  ansible.builtin.template:
+    src: loki.yaml.j2
+    dest: "{{ observability_loki_config_dir }}/loki.yaml"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart loki
+
+- name: Render Grafana datasource provisioning
+  ansible.builtin.template:
+    src: datasources.yaml.j2
+    dest: "{{ observability_grafana_provisioning_dir }}/datasources/datasources.yaml"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart grafana
+
+- name: Render Quadlet container units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ observability_quadlet_dir }}/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - grafana.container
+    - mimir.container
+    - loki.container
+  register: _quadlet_render
+
+- name: Reload systemd if any Quadlet changed
+  ansible.builtin.systemd:
+    daemon_reload: true
+  when: _quadlet_render.changed
+  notify:
+    - Restart grafana
+    - Restart mimir
+    - Restart loki
+
+- name: Flush handlers so restarts happen before final start check
+  ansible.builtin.meta: flush_handlers
+
+- name: Ensure observability services are enabled and running
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  loop:
+    - grafana.service
+    - mimir.service
+    - loki.service

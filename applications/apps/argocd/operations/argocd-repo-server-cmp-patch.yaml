@@ -1,0 +1,49 @@
+# Strategic-merge patch that adds the `dsl-cmp` sidecar to the upstream
+# argocd-repo-server Deployment (project-002, phase-2, task-3).
+#
+# The sidecar runs the Phase 1 DSL CMP image as the `argocd-cmp-server`
+# entrypoint and shares the `var-files` and `plugins` emptyDirs that the
+# upstream Deployment already defines. A dedicated `cmp-tmp` emptyDir backs
+# /tmp so `dsl render --out-dir /tmp/out` is writable.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: argocd-repo-server
+  namespace: argocd
+spec:
+  template:
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: ops-k3s-server-01
+      volumes:
+        - name: cmp-dsl-preview
+          configMap:
+            name: cmp-dsl-preview
+        - name: cmp-tmp
+          emptyDir:
+            sizeLimit: 256Mi
+      containers:
+        - name: dsl-cmp
+          image: ghcr.io/scape-labs/dsl-cmp:v0.3.1@sha256:17bd5fb6a4c7880f62e29116c1fb7653177cde3673d18607eb30820d045f6df9
+          imagePullPolicy: IfNotPresent
+          command: [/var/run/argocd/argocd-cmp-server]
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 999
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 200m
+              memory: 256Mi
+          volumeMounts:
+            - name: var-files
+              mountPath: /var/run/argocd
+            - name: plugins
+              mountPath: /home/argocd/cmp-server/plugins
+            - name: cmp-dsl-preview
+              mountPath: /home/argocd/cmp-server/config/plugin.yaml
+              subPath: plugin.yaml
+            - name: cmp-tmp
+              mountPath: /tmp

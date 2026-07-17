@@ -1,0 +1,17 @@
+---
+- name: Provision edge-lb VM on Proxmox
+  hosts: loadbalancers
+  serial: 1
+  gather_facts: false
+  roles:
+    - proxmox-vm
+
+- name: Configure edge-lb host
+  hosts: loadbalancers
+  gather_facts: true
+  become: true
+  roles:
+    - os-baseline
+    - os-tuning
+    - scape-deploy-user
+    - haproxy-loadbalancer

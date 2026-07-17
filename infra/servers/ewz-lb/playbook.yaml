@@ -1,0 +1,41 @@
+---
+# Cross-DC LB pair fronting the ewz POC.
+#
+# One floating VIP (10.0.99.10) shared between two HAProxy nodes via
+# keepalived/VRRP. HAProxy uses Patroni REST (:8008 /primary, /replica)
+# for backend health, so PG writes always route to the current primary.
+
+- name: Provision LB VMs on Proxmox
+  hosts: loadbalancers
+  serial: 1
+  gather_facts: false
+  roles:
+    - proxmox-vm
+
+- name: Configure OS baseline
+  hosts: loadbalancers
+  gather_facts: true
+  become: true
+  roles:
+    - os-baseline
+    - os-tuning
+    - scape-deploy-user
+
+- name: Join Netbird mesh
+  hosts: loadbalancers
+  gather_facts: false
+  become: true
+  vars:
+    netbird_setup_key: "{{ lookup('env', 'NETBIRD_SETUP_KEY') }}"
+  roles:
+    - netbird-peer
+
+# keepalived first — it sets net.ipv4.ip_nonlocal_bind=1, which HAProxy
+# needs to bind to the VIP on the BACKUP node (before VRRP claims it).
+- name: Install keepalived + HAProxy
+  hosts: loadbalancers
+  gather_facts: true
+  become: true
+  roles:
+    - vitabaks.autobase.keepalived
+    - haproxy-loadbalancer

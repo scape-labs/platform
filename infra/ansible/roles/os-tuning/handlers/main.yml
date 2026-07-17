@@ -1,0 +1,4 @@
+---
+- name: reload systemd manager
+  ansible.builtin.systemd:
+    daemon_reexec: true

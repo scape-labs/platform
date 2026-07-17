@@ -1,0 +1,12 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bulksms-ui
+spec:
+  template:
+    spec:
+      containers:
+        - name: bulksms-ui
+          env:
+            - name: NUXT_PUBLIC_API_BASE_URL
+              value: http://10.0.13.10:30589

@@ -1,0 +1,27 @@
+---
+# Thin wrapper that hands off to the upstream safe-apply playbook from
+# community.ansible_netbird (pinned in infra/ansible/requirements.yml).
+#
+# Defaults below run a preview against the API URL/token in the runner
+# env. Pass -e key=value to override anything:
+#
+#   -e apply=true        perform writes (default: preview only)
+#   -e use_strict=true   delete resources not declared in YAML
+#   -e netbird_api_url=… override env NETBIRD_API_URL
+#   -e netbird_api_token=… override env NETBIRD_API_TOKEN
+#   -e config_dir=…      override default ./config relative to this file
+#
+# Examples:
+#   NETBIRD_API_URL=… NETBIRD_API_TOKEN=… ansible-playbook infra/netbird/playbook.yaml
+#   NETBIRD_API_URL=… NETBIRD_API_TOKEN=… ansible-playbook infra/netbird/playbook.yaml -e apply=true
+- name: Reconcile Netbird control plane from Git
+  import_playbook: community.ansible_netbird.safe_apply_netbird
+  vars:
+    # `playbook_dir` resolves to the upstream collection's playbook
+    # directory under import_playbook — not this wrapper's directory —
+    # so we cannot derive config_dir here. Always pass it explicitly
+    # via -e config_dir=... (CI does this from component.yaml extra_vars).
+    netbird_api_url: "{{ lookup('env', 'NETBIRD_API_URL') | default('https://api.netbird.io', true) }}"
+    netbird_api_token: "{{ lookup('env', 'NETBIRD_API_TOKEN') }}"
+    apply: false
+    use_strict: false

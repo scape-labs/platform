@@ -1,0 +1,85 @@
+# applications/appsets/preview.yaml
+#
+# Reusable ApplicationSet for per-PR preview environments.
+#
+# Discovers preview-enabled services via marker files in app staging dirs
+# and generates one Application per open PR. Uses the same git-file
+# discovery pattern as the other ApplicationSets.
+#
+# How it works:
+#   1. Git-file generator scans for `preview.yaml` markers in staging dirs.
+#   2. Each marker declares which GitHub repo to poll for PRs.
+#   3. PullRequest generator finds PRs labelled `preview` in that repo.
+#   4. Matrix produces one Application per service × PR combination.
+#
+# Onboarding a new service:
+#   Add `apps/<service>/staging/preview.yaml` with:
+#     repository: <github-repo-name>
+#
+# Offboarding:
+#   Remove the `preview.yaml` file. The AppSet stops generating Applications
+#   for that service. Existing preview namespaces are pruned automatically.
+#
+# repoURLs use SSH (`git@github.com:scape-labs/...`) and rely on org-level
+# repo credentials configured in ArgoCD.
+---
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: preview-applications
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - matrix:
+        generators:
+          - git:
+              repoURL: git@github.com:scape-labs/infrastructure.git
+              revision: main
+              files:
+                - path: "applications/apps/*/staging/preview.yaml"           # flat
+                - path: "applications/apps/*/*/staging/preview.yaml"         # grouped
+          - pullRequest:
+              github:
+                owner: scape-labs
+                repo: "{{.repository}}"
+                labels:
+                  - preview
+                tokenRef:
+                  secretName: github-app-token
+                  key: token
+              requeueAfterSeconds: 300
+  template:
+    metadata:
+      name: '{{.repository}}-pr-{{.number}}'
+      labels:
+        environment: preview
+        pr: '{{.number}}'
+        service: '{{.repository}}'
+    spec:
+      project: preview
+      source:
+        repoURL: 'git@github.com:scape-labs/{{.repository}}.git'
+        targetRevision: '{{.head_sha}}'
+        path: .
+        plugin:
+          name: dsl-preview-v0.7
+          env:
+            - name: ENV
+              value: preview
+            - name: IMAGE_TAG
+              value: '{{.head_sha}}'
+            - name: IMAGE_PLATFORM
+              value: linux/amd64
+            - name: PR_NUMBER
+              value: '{{.number}}'
+      destination:
+        server: https://10.0.13.10:6443
+        namespace: '{{.repository}}-pr-{{.number}}'
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true

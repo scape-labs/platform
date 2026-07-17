@@ -1,0 +1,109 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: wirepay
+spec:
+  groups:
+    - name: wirepay
+      rules:
+        - alert: circuit-breaker-open
+          annotations:
+            summary: wirepay circuit breaker open
+          expr: wirepay_circuit_breaker_state{state="open"} == 1{job="wirepay"}
+          for: 1m
+          labels:
+            component: payment-engine
+            env: production
+            service: wirepay
+            severity: critical
+            team: payments
+        - alert: ledger-imbalance
+          annotations:
+            summary: wirepay ledger imbalance
+          expr: increase(wirepay_ledger_imbalance_total[5m]) > 0{job="wirepay"}
+          for: 0m
+          labels:
+            component: payment-engine
+            env: production
+            service: wirepay
+            severity: critical
+            team: payments
+        - alert: payment-failure-rate-warning
+          annotations:
+            summary: wirepay payment failure rate
+          expr: rate(wirepay_payments_total{status="declined"}[5m]) / rate(wirepay_payments_total[5m]){job="wirepay"} > 0.05
+          for: 5m
+          labels:
+            component: payment-engine
+            env: production
+            pager: oncall-payments
+            service: wirepay
+            severity: warning
+            team: payments
+        - alert: payment-failure-rate-critical
+          annotations:
+            summary: wirepay payment failure rate
+          expr: rate(wirepay_payments_total{status="declined"}[5m]) / rate(wirepay_payments_total[5m]){job="wirepay"} > 0.15
+          for: 2m
+          labels:
+            component: payment-engine
+            env: production
+            pager: oncall-payments
+            service: wirepay
+            severity: critical
+            team: payments
+        - alert: payment-latency-p95-warning
+          annotations:
+            summary: wirepay payment latency p95
+          expr: histogram_quantile(0.95, rate(wirepay_payment_duration_seconds_bucket[5m])){job="wirepay"} > 3
+          for: 5m
+          labels:
+            component: payment-engine
+            env: production
+            service: wirepay
+            severity: warning
+            team: payments
+        - alert: payment-latency-p95-critical
+          annotations:
+            summary: wirepay payment latency p95
+          expr: histogram_quantile(0.95, rate(wirepay_payment_duration_seconds_bucket[5m])){job="wirepay"} > 10
+          for: 2m
+          labels:
+            component: payment-engine
+            env: production
+            service: wirepay
+            severity: critical
+            team: payments
+        - alert: payment-paused-backlog
+          annotations:
+            summary: wirepay payment paused backlog
+          expr: wirepay_payments_paused > 50{job="wirepay"}
+          for: 10m
+          labels:
+            component: payment-engine
+            env: production
+            service: wirepay
+            severity: warning
+            team: payments
+        - alert: provider-error-rate
+          annotations:
+            summary: wirepay provider error rate
+          expr: rate(wirepay_provider_call_errors_total[5m]) > 0{job="wirepay"}
+          for: 5m
+          labels:
+            component: payment-engine
+            env: production
+            service: wirepay
+            severity: warning
+            team: payments
+        - alert: provider-latency-p95-warning
+          annotations:
+            summary: wirepay provider latency p95
+          expr: histogram_quantile(0.95, rate(wirepay_provider_call_duration_seconds_bucket[5m])){job="wirepay"} > 2
+          for: 5m
+          labels:
+            component: payment-engine
+            env: production
+            service: wirepay
+            severity: warning
+            team: payments

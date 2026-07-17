@@ -1,0 +1,49 @@
+---
+# Netbird Networks (routing peers + resources).
+# Reference: https://docs.netbird.io/api/resources/networks
+netbird_networks:
+  - name: homelab-proxmox-routed
+    description: Homelab resources routed through the Proxmox host peer.
+    routers:
+      - peer_groups:
+          - router-homelab
+        metric: 100
+        masquerade: true
+        enabled: true
+    resources:
+      - name: proxmox-api
+        description: Proxmox API on pm-01.
+        address: 10.0.126.95/32
+        enabled: true
+        groups:
+          - infra-proxmox
+      - name: operations-lan
+        description: Operations subnet behind the homelab Proxmox bridge.
+        address: 10.0.12.0/24
+        enabled: true
+        groups:
+          - infra-proxmox
+      - name: staging-lan
+        description: Staging subnet behind the homelab Proxmox bridge.
+        address: 10.0.13.0/24
+        enabled: true
+        groups:
+          - infra-proxmox
+    state: present
+
+  - name: production-kubernetes-routed
+    description: Production Kubernetes API routed through in-cluster NetBird peers.
+    routers:
+      - peer_groups:
+          - router-production-k8s
+        metric: 100
+        masquerade: true
+        enabled: true
+    resources:
+      - name: production-kubernetes-api
+        description: Production k3s API endpoint.
+        address: 10.100.1.10/32
+        enabled: true
+        groups:
+          - cluster-production
+    state: present

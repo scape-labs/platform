@@ -1,0 +1,37 @@
+# NOTE: inline token scrubbed during infrastructure->platform merge; rotate the old token and deliver via ExternalSecret (see external-secrets app)
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-cm
+  namespace: argocd
+data:
+  kustomize.buildOptions: --load-restrictor LoadRestrictionsNone --enable-helm
+  # Enable API key generation for sterling user
+  accounts.sterling: apiKey, login
+  # preview-ci is the CI-only account used by the GitHub Actions
+  # deploy-preview job in scape-labs/ci-actions (project-002, phase-2,
+  # task-5). It is intentionally apiKey-only (no `login`): the JWT issued
+  # via `argocd account generate-token --account preview-ci` is stored as
+  # the scape-labs org-level GHA secret ARGOCD_AUTH_TOKEN. RBAC scoping
+  # lives in argocd-rbac-patch.yaml and limits this account to `get` and
+  # `sync` on applications in the `preview` project.
+  accounts.preview-ci: apiKey
+  accounts.preview-ci.enabled: "true"
+  # gitops-ci is the CI-only account used by GitHub Actions k8s-gitops
+  # deployment jobs after they push manifests to this repository. It is
+  # intentionally apiKey-only (no `login`): generate its JWT with
+  # `argocd account generate-token --account gitops-ci` and store it in
+  # GitHub Actions as argocd_auth_token. RBAC scoping lives in
+  # argocd-rbac-patch.yaml and limits this account to waiting on Argo CD
+  # Applications after Git has changed.
+  accounts.gitops-ci: apiKey
+  accounts.gitops-ci.enabled: "true"
+  # Org-level credential template for all scape-labs GitHub repos.
+  # Uses a PAT (dummy value — replace with a real token before/after merge).
+  # When ArgoCD encounters any https://github.com/scape-labs/* URL,
+  # it authenticates with these credentials automatically.
+  # No per-repo SSH deploy keys needed.
+  repository.credentials: |
+    - url: https://github.com/scape-labs
+      username: amFtZXNkdWJl
+      password: REDACTED-SEE-EXTERNAL-SECRETS

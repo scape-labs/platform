@@ -1,0 +1,48 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mysql-backup
+spec:
+  replicas: 1
+  revisionHistoryLimit: 1
+  selector:
+    matchLabels:
+      app: mysql-backup
+  template:
+    metadata:
+      labels:
+        app: mysql-backup
+    spec:
+      containers:
+        - name: mysql-backup
+          image: fradelg/mysql-cron-backup
+          env:
+            - name: MYSQL_HOST
+              value: 172.31.38.17
+            - name: MYSQL_USER
+              valueFrom:
+                secretKeyRef:
+                  name: database-credentials
+                  key: MYSQL_USER
+            - name: MYSQL_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: database-credentials
+                  key: MYSQL_PASSWORD
+            - name: MAX_BACKUPS
+              value: "15"
+            - name: INIT_BACKUP
+              value: "0"
+            - name: CRON_TIME
+              value: "0 2 * * *"
+            - name: GZIP_LEVEL
+              value: "9"
+            - name: MYSQLDUMP_OPTS
+              value: "--no-tablespaces --hex-blob"
+          volumeMounts:
+            - name: backup-volume
+              mountPath: /backup
+      volumes:
+        - name: backup-volume
+          hostPath:
+            path: /var/backups

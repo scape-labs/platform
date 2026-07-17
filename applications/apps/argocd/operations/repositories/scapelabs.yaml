@@ -1,0 +1,20 @@
+# Replaced the per-repo SSH credential with an org-level PAT-based
+# credential template in argocd-account-patch.yaml.
+#
+# The `repository.credentials` key in argocd-cm provides a 
+# username:PAT pair for all https://github.com/scape-labs repos,
+# so individual services don't need separate SSH deploy keys.
+#
+# This file is kept as an empty placeholder so kustomize references
+# still resolve. Remove when the next argocd overlay cleanup happens.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: scapelabs-credentials
+  namespace: argocd
+  labels:
+    argocd.argoproj.io/secret-type: repo-creds
+data:
+  type: Z2l0Cg==
+  url: aHR0cHM6Ly9naXRodWIuY29tL3NjYXBlLWxhYnM=
+  password: REFNTU1ZX1BBVA==

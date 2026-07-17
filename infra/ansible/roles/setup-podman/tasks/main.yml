@@ -1,0 +1,30 @@
+---
+- name: Install podman
+  ansible.builtin.apt:
+    name: podman
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Read podman version
+  ansible.builtin.command: podman --version
+  register: podman_v
+  changed_when: false
+
+- name: Assert podman >= 4.4 (Quadlet generator required)
+  ansible.builtin.assert:
+    that:
+      - (podman_v.stdout.split()[2].split('.')[0] | int) > 4 or
+        ((podman_v.stdout.split()[2].split('.')[0] | int) == 4 and
+         (podman_v.stdout.split()[2].split('.')[1] | int) >= 4)
+    fail_msg: >
+      podman {{ podman_v.stdout }} is too old. Quadlet needs 4.4+.
+      Ubuntu 22.04 ships 3.x — upgrade the host to 24.04 or enable the Kubic PPA.
+
+- name: Ensure Quadlet drop-in directory exists
+  ansible.builtin.file:
+    path: /etc/containers/systemd
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"

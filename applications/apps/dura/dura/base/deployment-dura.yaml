@@ -1,0 +1,39 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: dura
+  name: dura
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: dura
+  template:
+    metadata:
+      labels:
+        app: dura
+    spec:
+      containers:
+        - env:
+            - name: KIT_BROKER_TYPE
+              value: rabbitmq
+            - name: LOG_LEVEL
+              value: info
+            - name: PORT
+              value: "8000"
+          image: ghcr.io/scape-labs/dura@sha256:f84e4eccafcadd9a5e6ffce1f98a52ebff1fc2b079f3c99ff7b5eb0b5e6b3ef4
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+          name: dura
+          ports:
+            - containerPort: 8000
+              name: http
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+      serviceAccountName: dura

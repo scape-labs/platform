@@ -1,0 +1,8 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - deployment-bulksms.yaml
+  - poddisruptionbudget-bulksms.yaml
+  - prometheusrule-bulksms.yaml
+  - service-bulksms.yaml
+  - serviceaccount-bulksms.yaml

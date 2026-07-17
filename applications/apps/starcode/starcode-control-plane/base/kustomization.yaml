@@ -1,0 +1,9 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - deployment-starcode-control-plane.yaml
+  - secret-valkey-credentials.yaml
+  - service-starcode-control-plane.yaml
+  - service-valkey.yaml
+  - serviceaccount-starcode-control-plane.yaml
+  - statefulset-valkey.yaml

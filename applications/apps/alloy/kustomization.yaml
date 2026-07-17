@@ -1,0 +1,19 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# This section tells Kustomize to pull and render a Helm chart
+helmCharts:
+  - name: k8s-monitoring  # The name of the release (used for metadata)
+    repo: https://grafana.github.io/helm-charts # The URL of the chart repository
+    version: 2.0.9                             # The chart version
+    releaseName: alloy                         # The actual name of the release inside the cluster
+    namespace: alloy                           # The target namespace for the rendered resources
+    valuesFile: values.yaml
+
+# You can then use standard Kustomize patches or transformers 
+# to modify the generated YAML output from the Helm chart.
+# patches:
+#   - patch: deployment-patch.yaml
+#     target:
+#       kind: Deployment
+#       name: alloy-deployment-name-from-chart

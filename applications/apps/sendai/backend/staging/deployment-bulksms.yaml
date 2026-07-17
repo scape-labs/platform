@@ -1,0 +1,33 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bulksms
+spec:
+  replicas: 1
+  template:
+    spec:
+      containers:
+        - env:
+            - name: APP_ENV
+              value: staging
+            - name: D7_GATEWAY_BASE_URL
+              value: http://wiremock:8080
+            - name: ECONET_GATEWAY_URL
+              value: http://wiremock:8080/client/api/sendmessage
+            - name: ECONET_PORTAL_BASE_URL
+              value: http://wiremock:8080
+            - name: ESOL_GATEWAY_BASE_URL
+              value: http://wiremock:8080
+            - name: LOG_SQL
+              value: "true"
+            - name: MAILPIT_URL
+              value: http://mailpit:8025
+            - name: PAYMENT_GATEWAY_BASE_URL
+              value: http://wiremock:8080
+            - name: RABBITMQ_HOST
+              value: rabbitmq
+            - name: RABBITMQ_PASSWORD
+              value: guest
+            - name: RABBITMQ_USER
+              value: guest
+          name: bulksms

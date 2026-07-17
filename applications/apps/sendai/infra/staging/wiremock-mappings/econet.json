@@ -1,0 +1,153 @@
+{
+  "mappings": [
+    {
+      "name": "Econet SMS - Success (85%)",
+      "priority": 5,
+      "request": {
+        "method": "POST",
+        "url": "/client/api/sendmessage",
+        "bodyPatterns": [
+          {
+            "matchesJsonPath": "$.apikey"
+          },
+          {
+            "matchesJsonPath": "$.['sms-list'][*].mobiles"
+          },
+          {
+            "matchesJsonPath": "$.['sms-list'][*].message"
+          }
+        ]
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json;charset=UTF-8",
+          "Server": "nginx/1.20.1"
+        },
+        "jsonBody": {
+          "status": {
+            "error-code": "000",
+            "error-status": "Success",
+            "error-description": "Success"
+          },
+          "sms-response-details": [
+            {
+              "success-count": "1",
+              "failed-sms-details": [],
+              "sent-sms-details": [
+                {
+                  "sms-client-id": "{{randomValue length=36 type='UUID'}}",
+                  "message-id": "{{randomValue length=36 type='UUID'}}",
+                  "mobile-no": "+263{{jsonPath request.body '$.sms-list[0].mobiles'}}"
+                }
+              ]
+            }
+          ]
+        },
+        "delayDistribution": {
+          "type": "lognormal",
+          "median": 200,
+          "sigma": 0.4
+        }
+      }
+    },
+    {
+      "name": "Econet SMS - Slow response (5%)",
+      "priority": 4,
+      "scenarioName": "econet-chaos",
+      "requiredScenarioState": "slow",
+      "request": {
+        "method": "POST",
+        "url": "/client/api/sendmessage"
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json;charset=UTF-8"
+        },
+        "jsonBody": {
+          "status": {
+            "error-code": "000",
+            "error-status": "Success",
+            "error-description": "Success"
+          },
+          "sms-response-details": [
+            {
+              "success-count": "1",
+              "failed-sms-details": [],
+              "sent-sms-details": [
+                {
+                  "sms-client-id": "{{randomValue length=36 type='UUID'}}",
+                  "message-id": "{{randomValue length=36 type='UUID'}}",
+                  "mobile-no": "+263000000000"
+                }
+              ]
+            }
+          ]
+        },
+        "fixedDelayMilliseconds": 3000
+      }
+    },
+    {
+      "name": "Econet SMS - Server Error (5%)",
+      "priority": 4,
+      "scenarioName": "econet-chaos",
+      "requiredScenarioState": "error-500",
+      "request": {
+        "method": "POST",
+        "url": "/client/api/sendmessage"
+      },
+      "response": {
+        "status": 500,
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "jsonBody": {
+          "status": {
+            "error-code": "500",
+            "error-status": "Error",
+            "error-description": "Internal Server Error"
+          }
+        },
+        "fixedDelayMilliseconds": 100
+      }
+    },
+    {
+      "name": "Econet SMS - Rate Limited (3%)",
+      "priority": 4,
+      "scenarioName": "econet-chaos",
+      "requiredScenarioState": "rate-limited",
+      "request": {
+        "method": "POST",
+        "url": "/client/api/sendmessage"
+      },
+      "response": {
+        "status": 429,
+        "headers": {
+          "Content-Type": "application/json",
+          "Retry-After": "5"
+        },
+        "jsonBody": {
+          "status": {
+            "error-code": "429",
+            "error-status": "Error",
+            "error-description": "Rate limit exceeded"
+          }
+        }
+      }
+    },
+    {
+      "name": "Econet SMS - Timeout (2%)",
+      "priority": 4,
+      "scenarioName": "econet-chaos",
+      "requiredScenarioState": "timeout",
+      "request": {
+        "method": "POST",
+        "url": "/client/api/sendmessage"
+      },
+      "response": {
+        "fault": "CONNECTION_RESET_BY_PEER"
+      }
+    }
+  ]
+}

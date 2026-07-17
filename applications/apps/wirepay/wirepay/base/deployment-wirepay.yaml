@@ -1,0 +1,39 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: wirepay
+  name: wirepay
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: wirepay
+  template:
+    metadata:
+      labels:
+        app: wirepay
+    spec:
+      containers:
+        - env:
+            - name: LOG_LEVEL
+              value: info
+            - name: REDIS_HOST
+              value: redis
+            - name: REDIS_PORT
+              value: "6379"
+          image: ghcr.io/scape-labs/wirepay@sha256:9825b04f5a1b4370a313a5bf3d32b5649b424dd8a23f966bec61760912b7b818
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+          name: wirepay
+          ports:
+            - containerPort: 8000
+              name: http
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+      serviceAccountName: wirepay

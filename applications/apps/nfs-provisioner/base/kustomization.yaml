@@ -1,0 +1,20 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: nfs-provisioner
+
+resources:
+  - namespace.yaml
+  - serviceaccount.yaml
+  - rbac.yaml
+  - storageclass.yaml
+  - deployment.yaml
+
+configMapGenerator:
+  - name: nfs-config
+    literals:
+      - NFS_SERVER=10.0.0.10
+      - NFS_PATH=/data/nfs
+
+commonLabels:
+  app: nfs-subdir-external-provisioner

@@ -1,0 +1,70 @@
+name: sendai
+on:
+  push:
+    paths:
+      - applications/**
+    branches:
+    - main
+    - feature-streamlied-setup
+env:
+  BULKSMS_SERVER: bulksms-production-1.netbird.cloud
+jobs:
+  deployment:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      deployments: write
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+      - uses: chrnorm/deployment-action@v2
+        name: create GitHub deployment
+        id: deployment
+        with:
+          token: '${{ github.token }}'
+          environment-url: https://sendai.co.zw
+          environment: production
+      - name: update deployment status
+        if: always()
+        uses: chrnorm/deployment-status@v2
+        with:
+          token: '${{ github.token }}'
+          environment-url: ${{ steps.deployment.outputs.environment_url }}
+          deployment-id: ${{ steps.deployment.outputs.deployment_id }}
+          state: ${{ job.status == 'success' && 'success' || 'failure' }}
+
+      # - name: netbird Connect
+      #   id: netbird
+      #   uses: Alemiz112/netbird-connect@v1.0.1
+      #   with:
+      #     setup-key: ${{ secrets.NETBIRD_SETUP_KEY }}
+      # - name: wait for server to be reachable (DEBUGGING PING)
+      #   run: |
+      #     echo "🔍 Waiting for $BULKSMS_SERVER..."
+      #     i=0
+      #     while [ $i -lt 60 ]; do
+      #       echo "Attempt $((i+1))/60: Pinging $BULKSMS_SERVER..."
+      #       # Run ping without redirecting stderr/stdout, and capture exit code
+      #       if ping -c 1 "$BULKSMS_SERVER"; then
+      #         echo "✅ Ping successful! Server responded."
+      #         break
+      #       else
+      #         PING_EXIT_CODE=$? # Capture the exit code of the last command (ping)
+      #         echo "❌ Ping failed with exit code $PING_EXIT_CODE. Retrying in 5 seconds..."
+      #         dig $BULKSMS_SERVER
+      #       fi
+      #       sleep 5
+      #       i=$((i+1))
+      #     done
+
+      #     # Final check after loop to determine if it was a timeout or success
+      #     if [ $i -eq 60 ]; then
+      #       echo "❌ Timeout after 5 minutes. Server was not reachable via ping."
+      #       exit 1
+      #     else
+      #       echo "✅ Server reachable via ping after $i attempts."
+      #     fi
+      # - name: dispatch webhook
+      #   run: |
+      #     sleep 30
+      #     curl -H "name: jay" -H "host: webhooks.internal.sendai.co.zw" "http://$BULKSMS_SERVER:80/hello?name=iiii"

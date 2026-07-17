@@ -1,0 +1,33 @@
+---
+- name: Create scape-deploy user
+  ansible.builtin.user:
+    name: scape-deploy
+    shell: /bin/bash
+    create_home: true
+    state: present
+
+- name: Ensure .ssh directory exists
+  ansible.builtin.file:
+    path: /home/scape-deploy/.ssh
+    state: directory
+    owner: scape-deploy
+    group: scape-deploy
+    mode: "0700"
+
+- name: Install authorized_keys
+  ansible.builtin.copy:
+    src: scape-deploy.pub
+    dest: /home/scape-deploy/.ssh/authorized_keys
+    owner: scape-deploy
+    group: scape-deploy
+    mode: "0600"
+
+- name: NOPASSWD sudo for scape-deploy
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/scape-deploy
+    owner: root
+    group: root
+    mode: "0440"
+    validate: "visudo -cf %s"
+    content: |
+      scape-deploy ALL=(ALL) NOPASSWD: ALL

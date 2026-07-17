@@ -1,0 +1,16 @@
+---
+# k3s only re-reads registries.yaml on service start, so we bounce the
+# right unit per host group. The agent unit name differs from the server.
+- name: restart k3s server
+  ansible.builtin.systemd:
+    name: k3s
+    state: restarted
+  listen: restart k3s
+  when: "'server' in group_names"
+
+- name: restart k3s agent
+  ansible.builtin.systemd:
+    name: k3s-agent
+    state: restarted
+  listen: restart k3s
+  when: "'agent' in group_names"

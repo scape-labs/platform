@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: adserver
+spec:
+  replicas: 1  # Increased for leader election testing
+  revisionHistoryLimit: 1
+  selector:
+    matchLabels:
+      app: adserver
+  template:
+    metadata:
+      labels:
+        app: adserver
+    spec:
+      containers:
+      - name: adserver
+        image: ghcr.io/scape-labs/adserver:latest-main-42a813d
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 8080
+        env:
+        - name: PORT
+          value: "8080"
+        # Spring Boot database configuration (referencing sendai pattern)
+        - name: SPRING_DATASOURCE_URL
+          value: "jdbc:postgresql://10.100.2.10:5432/adserver"
+        - name: SPRING_DATASOURCE_USERNAME
+          value: "adserver"
+        - name: SPRING_DATASOURCE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: adserver-credentials
+              key: POSTGRES_DATABASE_PASSWORD
+        - name: SPRING_DATASOURCE_DRIVER_CLASS_NAME
+          value: "org.postgresql.Driver"
+        - name: SPRING_JPA_HIBERNATE_DDL_AUTO
+          value: "update"
+        - name: SPRING_JPA_DATABASE_PLATFORM
+          value: "org.hibernate.dialect.PostgreSQLDialect"
+        resources:
+          requests:
+            memory: "300Mi"
+          limits:
+            memory: "800Mi"

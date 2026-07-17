@@ -1,0 +1,43 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cloudprober
+spec:
+  replicas: 1
+  revisionHistoryLimit: 1
+  selector:
+    matchLabels:
+      app: cloudprober
+  template:
+    metadata:
+      annotations:
+        checksum/config: "${CONFIG_CHECKSUM}"
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9313"
+      labels:
+        app: cloudprober
+    spec:
+      containers:
+        - name: cloudprober
+          image: ghcr.io/cloudprober/cloudprober
+          command: ["/cloudprober"]
+          args: ["--config_file", "/etc/cloudprober.cfg"]
+          ports:
+            - name: http
+              containerPort: 9313
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 9313
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 9313
+          volumeMounts:
+            - name: cloudprober-volume
+              mountPath: "/etc/cloudprober.cfg"
+              subPath: "cloudprober.cfg"
+      volumes:
+        - name: cloudprober-volume
+          configMap:
+            name: cloudprober-config
